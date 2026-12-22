@@ -266,3 +266,33 @@ fn gltf_validator_fails_on_missing_glb_path() {
         other => panic!("expected GlbMissing, got: {other}"),
     }
 }
+
+#[test]
+fn full_catalog_with_all_18_real_glbs_passes_validation() {
+    use data_ingest::v5_loader::validate_catalog_with_glbs;
+
+    let catalog = validate_catalog_with_glbs(&repo_root())
+        .expect("all 18 render_ready=TRUE SKUs should pass strict glTF validation against real GLBs");
+
+    let render_ready_skus: Vec<&str> = catalog
+        .skus
+        .iter()
+        .filter(|s| s.render_ready.eq_ignore_ascii_case("TRUE"))
+        .map(|s| s.sku.as_str())
+        .collect();
+    assert_eq!(render_ready_skus.len(), 18, "expected 18 render_ready SKUs");
+
+    // Also confirm every generated GLB has non-trivial size and valid glTF 2.0 header.
+    for sku in catalog
+        .skus
+        .iter()
+        .filter(|s| s.render_ready.eq_ignore_ascii_case("TRUE"))
+    {
+        let rel = sku.glb_path.as_deref().expect("render_ready glb_path");
+        let abs = repo_root().join(rel);
+        let bytes = fs::read(&abs).expect("read generated glb");
+        assert!(bytes.len() > 256, "glb too small for {}: {} bytes", sku.sku, bytes.len());
+        assert_eq!(&bytes[0..4], b"glTF", "missing glTF magic in {}", abs.display());
+    }
+}
+
