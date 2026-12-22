@@ -28,8 +28,9 @@ use core_engine::schema::v5::{
     VendorQuoteV5,
 };
 use core_engine::v5::{
-    BuildEvaluationV5, MAX_ADAPTER_BFS_DEPTH, default_v5_adapters, default_v5_catalog,
-    evaluate_build_v5 as core_evaluate_build_v5, export_bom_csv_v5 as core_export_bom_csv_v5,
+    BuildEvaluationV5, MAX_ADAPTER_BFS_DEPTH, built_in_sop_presets_v5, default_v5_adapters,
+    default_v5_catalog, evaluate_build_v5 as core_evaluate_build_v5,
+    export_bom_csv_v5 as core_export_bom_csv_v5,
     export_bom_markdown_v5 as core_export_bom_markdown_v5,
     suggest_adapters_v5 as core_suggest_adapters_v5,
     validate_placement_v5 as core_validate_placement_v5,
@@ -433,6 +434,18 @@ pub fn export_bom_markdown_v5(input_json: &str) -> Result<String, JsValue> {
 #[wasm_bindgen]
 pub fn export_bom_csv_v5(input_json: &str) -> Result<String, JsValue> {
     export_bom_csv_v5_json(input_json).map_err(|err| JsValue::from_str(&err))
+}
+
+/// Return the embedded Spec 05 catalog (`CatalogV5`) as JSON.
+#[wasm_bindgen]
+pub fn catalog_v5() -> String {
+    to_json(&default_v5_catalog())
+}
+
+/// Return the built-in Spec 05 SOP presets (`Vec<SopPresetV5>`) as JSON.
+#[wasm_bindgen]
+pub fn presets_v5() -> String {
+    to_json(&built_in_sop_presets_v5())
 }
 
 fn validate_placement_v5_json(input_json: &str) -> Result<String, String> {
@@ -935,5 +948,72 @@ mod tests {
         assert!(evaluate_build_v5_json("{").is_err());
         assert!(export_bom_markdown_v5_json("{").is_err());
         assert!(export_bom_csv_v5_json("{").is_err());
+    }
+
+    #[test]
+    fn catalog_v5_and_presets_v5_serialize_cleanly() {
+        use core_engine::schema::v5::{PortType, SopPresetV5};
+
+        let cat_json = catalog_v5();
+        let cat: CatalogV5 = serde_json::from_str(&cat_json).unwrap();
+        assert!(!cat.items.is_empty());
+        assert!(!cat.adapters.is_empty());
+        assert_eq!(cat.presets.len(), 3);
+
+        let presets_json = presets_v5();
+        let presets: Vec<SopPresetV5> = serde_json::from_str(&presets_json).unwrap();
+        let ids: Vec<&str> = presets.iter().map(|p| p.preset_id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec!["strict-berry-sop", "night-nir-recce", "suas-operator"]
+        );
+
+        // Verify wire casing for tricky Spec 05 enum variants
+        assert_eq!(
+            serde_json::to_string(&PortType::Fischer6Pin).unwrap(),
+            "\"fischer6_pin\""
+        );
+        assert_eq!(
+            serde_json::to_string(&PortType::UsbCPowerData).unwrap(),
+            "\"usb_c_power_data\""
+        );
+        assert_eq!(
+            serde_json::to_string(&V5InterfaceStandard::CryeZip8).unwrap(),
+            "\"crye_zip8\""
+        );
+        assert_eq!(
+            serde_json::to_string(&V5InterfaceStandard::Pals1Inch).unwrap(),
+            "\"pals1_inch\""
+        );
+        assert_eq!(
+            serde_json::to_string(&V5InterfaceStandard::SwiftClip1Inch).unwrap(),
+            "\"swift_clip1_inch\""
+        );
+        assert_eq!(
+            serde_json::to_string(&V5InterfaceStandard::SpiritusLv119Zip).unwrap(),
+            "\"spiritus_lv119_zip\""
+        );
+        assert_eq!(
+            serde_json::to_string(&V5InterfaceStandard::UcasZip10).unwrap(),
+            "\"ucas_zip10\""
+        );
+        assert_eq!(
+            serde_json::to_string(&core_engine::schema::v5::NirStatus::MilDtl32439bVerified)
+                .unwrap(),
+            "\"mil_dtl32439b_verified\""
+        );
+
+        // Every SOP preset evaluates cleanly via evaluate_build_v5_json
+        for preset in &presets {
+            let eval_json =
+                evaluate_build_v5_json(&serde_json::to_string(&preset.build).unwrap()).unwrap();
+            let eval: BuildEvaluationV5 = serde_json::from_str(&eval_json).unwrap();
+            assert!(eval.valid, "preset {} failed eval: {:?}", preset.preset_id, eval.errors);
+            assert!(
+                eval.compliance.compliant,
+                "preset {} failed compliance: {:?}",
+                preset.preset_id, eval.compliance.violations
+            );
+        }
     }
 }

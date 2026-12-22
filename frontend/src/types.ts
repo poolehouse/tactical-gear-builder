@@ -114,7 +114,63 @@ export type ComplianceRuleCode =
         found: PlatformCategory | null;
       };
     }
-  | { ProneProfileStacking: { slot_id: string } };
+  | { ProneProfileStacking: { slot_id: string } }
+  | {
+      ComplianceTierViolation: {
+        instance_id: string;
+        sku_id: string;
+        found: ComplianceTier;
+        allowed: ComplianceTier[];
+      };
+    }
+  | {
+      NirComplianceViolation: {
+        instance_id: string;
+        sku_id: string;
+        status: NirStatus;
+        allow_wrapped: boolean;
+      };
+    }
+  | { MaxTotalWeightExceeded: { max_grams: number; actual_grams: number } }
+  | { MaxOverridePlacementsExceeded: { max_overrides: number; actual_overrides: number } }
+  | {
+      InvalidAdapterChain: {
+        instance_id: string;
+        sku_id: string;
+        from_interface: InterfaceStandard;
+        to_interface: InterfaceStandard;
+      };
+    }
+  | {
+      SuasEnvelopeExceeded: {
+        instance_id: string;
+        sku_id: string;
+        overflow_mm: [number, number, number];
+      };
+    }
+  | {
+      SuasTightFit: {
+        instance_id: string;
+        sku_id: string;
+        min_clearance_mm: number;
+      };
+    }
+  | {
+      InvalidPortLink: {
+        from_instance: string;
+        from_port: string;
+        to_instance: string;
+        to_port: string;
+        reason: string;
+      };
+    }
+  | {
+      PalsPlacementCollision: {
+        instance_id: string;
+        sku_id: string;
+        colliding_cells: [number, number][];
+      };
+    };
 
 export interface ComplianceIssue {
   code: ComplianceRuleCode;
@@ -422,3 +478,427 @@ export interface SlotAddress {
   /** Where this slot lives — the platform or a mounted item. */
   host: { kind: "platform" } | { kind: "mounted"; mount_id: string };
 }
+
+// --- Spec 05 canonical DTOs (1:1 mirror of core-engine::schema::v5, v5, api-server::v5) ---
+
+export const SCHEMA_VERSION_V5 = 5 as const;
+
+export type ComplianceTier = "us_berry" | "us_usmca" | "nato_allied";
+
+export type NirStatus =
+  | "mil_dtl32439b_verified"
+  | "manufacturer_stated_nir"
+  | "non_nir"
+  | "requires_wrap";
+
+export type MaterialRigidity = "soft_goods" | "rigid";
+
+export type RigZone =
+  | "plate_carrier"
+  | "chest_rig"
+  | "battle_belt"
+  | "helmet"
+  | "pack";
+
+export type InterfaceStandard =
+  | "pals1_inch"
+  | "crye_zip8"
+  | "ucas_zip10"
+  | "spiritus_lv119_zip"
+  | "swift_clip1_inch"
+  | "first_spear_tubes"
+  | "velcro_loop_field"
+  | "velcro_hook_field"
+  | "internal_bay";
+
+export type PortType =
+  | "usb_c_power_data"
+  | "xt60_battery"
+  | "xt30_battery"
+  | "sma_rf_antenna"
+  | "rp_sma_rf_antenna"
+  | "u94_ptt_audio"
+  | "fischer6_pin"
+  | "glenair_eud";
+
+export type PortDirection = "in" | "out" | "bidirectional";
+
+export type MaterialSlot =
+  | "fabric_main"
+  | "webbing"
+  | "velcro"
+  | "hardware_polymer"
+  | "non_nir_electronics";
+
+export type SuasPayloadClass =
+  | "not_applicable"
+  | "airframe"
+  | "controller"
+  | "battery"
+  | "sensor_payload"
+  | "radio_relay"
+  | "carry_case";
+
+export interface DimensionsMm {
+  length_mm: number;
+  width_mm: number;
+  height_mm: number;
+}
+
+export interface SuasSpecs {
+  payload_class: SuasPayloadClass;
+  folded_dims_mm?: DimensionsMm | null;
+  external_dims_mm?: DimensionsMm | null;
+  internal_bay_mm?: DimensionsMm | null;
+  battery_wh: number;
+  weight_grams?: number | null;
+}
+
+export interface MountZoneDef {
+  zone_empty: string;
+  interface: InterfaceStandard;
+  pals_cols: number;
+  pals_rows: number;
+  blocked_cells: [number, number][];
+  internal_bay_mm?: DimensionsMm | null;
+}
+
+export interface PortAnchorDef {
+  port_id: string;
+  port_type: PortType;
+  direction: PortDirection;
+  empty_name?: string | null;
+}
+
+export interface Asset3DManifest {
+  sku_id: string;
+  render_ready: boolean;
+  glb_path?: string | null;
+  rig_zone: RigZone;
+  material_rigidity: MaterialRigidity;
+  weight_grams: number;
+  required_empties: string[];
+  required_material_slots: MaterialSlot[];
+  default_nir_reflectance: number;
+  nir_status: NirStatus;
+  mil_dtl_32439b_compliant?: boolean | null;
+}
+
+export type VendorPin = "auto_lowest" | { pinned: string };
+
+export interface BuildNode {
+  instance_id: string;
+  sku_id: string;
+  colorway?: Colorway | null;
+  rig_zone: RigZone;
+  parent_instance_id?: string | null;
+  target_zone_empty?: string | null;
+  grid_anchor?: [number, number] | null;
+  field_expedient_override: boolean;
+  override_transform?: [number, number, number, number, number, number, number] | null;
+  vendor_pin: VendorPin;
+  children: BuildNode[];
+}
+
+export interface PortLink {
+  from_instance: string;
+  from_port: string;
+  to_instance: string;
+  to_port: string;
+}
+
+export type V5RegulationRule =
+  | { require_compliance_tier: ComplianceTier[] }
+  | { require_nir_compliant: { allow_wrapped: boolean } }
+  | { max_total_weight_grams: number }
+  | { max_override_placements: number }
+  | "require_valid_adapter_chains";
+
+export interface BuildTreeV5 {
+  schema_version: number;
+  name?: string | null;
+  colorway?: Colorway | null;
+  regulation_policy?: RegulationPolicy | null;
+  operational_role?: OperationalRole | null;
+  rules: V5RegulationRule[];
+  nodes: BuildNode[];
+  port_links: PortLink[];
+}
+
+export interface VendorQuoteV5 {
+  vendor_id: string;
+  vendor_name: string;
+  price_cents: number;
+  in_stock: boolean;
+  shipping_cents?: number | null;
+  shipping_note?: string | null;
+  stale: boolean;
+  last_checked_at?: string | null;
+  product_url: string;
+}
+
+export interface AdapterDefV5 {
+  sku_id: string;
+  name: string;
+  from_interface: InterfaceStandard;
+  to_interface: InterfaceStandard;
+  bidirectional: boolean;
+  weight_grams: number;
+  msrp_cents: number;
+  compliance_tier?: ComplianceTier | null;
+  nir_status?: NirStatus | null;
+}
+
+export interface AdapterHop {
+  sku_id: string;
+  name: string;
+  from_interface: InterfaceStandard;
+  to_interface: InterfaceStandard;
+  weight_grams: number;
+  msrp_cents: number;
+}
+
+export interface AdapterSuggestion {
+  from_interface: InterfaceStandard;
+  to_interface: InterfaceStandard;
+  hops: AdapterHop[];
+  depth: number;
+  added_weight_grams: number;
+  added_msrp_cents: number;
+}
+
+export interface CatalogItemV5 {
+  sku_id: string;
+  name: string;
+  brand: string;
+  category: string;
+  rig_zone: RigZone;
+  compliance_tier: ComplianceTier;
+  berry_compliant: boolean;
+  made_in_country: string;
+  nir_status: NirStatus;
+  default_nir_reflectance: number;
+  material_rigidity: MaterialRigidity;
+  weight_grams: number;
+  msrp_cents: number;
+  mount_interface?: InterfaceStandard | null;
+  pals_footprint?: PalsFootprint | null;
+  material_coverage?: MaterialCoverage | null;
+  mount_zones: MountZoneDef[];
+  port_anchors: PortAnchorDef[];
+  suas_specs?: SuasSpecs | null;
+  manifest?: Asset3DManifest | null;
+  is_nir_wrap: boolean;
+  capabilities: CapabilityTag[];
+  allowed_colorways: Colorway[];
+  vendor_offers: VendorQuoteV5[];
+}
+
+export interface SopPresetV5 {
+  preset_id: string;
+  name: string;
+  description: string;
+  build: BuildTreeV5;
+}
+
+export interface CatalogV5 {
+  items: CatalogItemV5[];
+  adapters: AdapterDefV5[];
+  presets: SopPresetV5[];
+}
+
+export interface PalsPlacementCheck {
+  valid: boolean;
+  override_used: boolean;
+  colliding_cells: [number, number][];
+  blocked_cells_hit: [number, number][];
+  out_of_bounds_cells: [number, number][];
+}
+
+export type SuasFitmentStatus =
+  | {
+      exact_fit: {
+        item_sorted_mm: [number, number, number];
+        bay_sorted_mm: [number, number, number];
+        clearances_mm: [number, number, number];
+        min_clearance_mm: number;
+      };
+    }
+  | {
+      tight_fit: {
+        item_sorted_mm: [number, number, number];
+        bay_sorted_mm: [number, number, number];
+        clearances_mm: [number, number, number];
+        min_clearance_mm: number;
+      };
+    }
+  | {
+      exceeds_envelope: {
+        item_sorted_mm: [number, number, number];
+        bay_sorted_mm: [number, number, number];
+        overflow_mm: [number, number, number];
+      };
+    };
+
+export type PortLinkError =
+  | { unknown_instance: { instance_id: string } }
+  | { self_link: { instance_id: string; port_id: string } }
+  | { unknown_port: { instance_id: string; port_id: string } }
+  | { port_type_mismatch: { from_type: PortType; to_type: PortType } }
+  | {
+      incompatible_direction: {
+        from_direction: PortDirection;
+        to_direction: PortDirection;
+      };
+    };
+
+export interface PortLinkValidation {
+  link: PortLink;
+  valid: boolean;
+  port_type?: PortType | null;
+  error?: PortLinkError | null;
+}
+
+export interface NodeEvaluationV5 {
+  instance_id: string;
+  sku_id: string;
+  valid: boolean;
+  parent_instance_id?: string | null;
+  target_zone_empty?: string | null;
+  native_fit: boolean;
+  adapter_suggestions: AdapterSuggestion[];
+  pals_check?: PalsPlacementCheck | null;
+  suas_fitment?: SuasFitmentStatus | null;
+  effective_nir_compliant: boolean;
+  wrapped_by_instance_id?: string | null;
+  warnings: string[];
+  errors: string[];
+}
+
+export interface BomLineItemV5 {
+  instance_ids: string[];
+  sku_id: string;
+  name: string;
+  quantity: number;
+  is_adapter: boolean;
+  rig_zone: RigZone;
+  compliance_tier: ComplianceTier;
+  nir_status: NirStatus;
+  weight_grams: number;
+  battery_wh: number;
+  msrp_cents: number;
+  vendor_pin: VendorPin;
+  resolved_vendor_id?: string | null;
+  resolved_vendor_name?: string | null;
+  live_unit_price_cents?: number | null;
+  line_msrp_cents: number;
+  line_live_cents?: number | null;
+  line_savings_cents?: number | null;
+  in_stock?: boolean | null;
+  stale: boolean;
+  shipping_note?: string | null;
+  direct_only_limited: boolean;
+}
+
+export interface BuildEvaluationV5 {
+  schema_version: number;
+  valid: boolean;
+  platform_sku?: string | null;
+  node_results: NodeEvaluationV5[];
+  port_link_results: PortLinkValidation[];
+  bom: BomLineItemV5[];
+  total_weight_grams: number;
+  total_battery_wh: number;
+  total_msrp_cents: number;
+  live_market_total_cents?: number | null;
+  savings_vs_msrp_cents?: number | null;
+  override_count: number;
+  direct_only_limited: boolean;
+  compliance: ComplianceReport;
+  warnings: string[];
+  errors: string[];
+}
+
+export interface PlacementValidationV5 {
+  valid: boolean;
+  native_fit: boolean;
+  adapter_suggestions: AdapterSuggestion[];
+  pals_check?: PalsPlacementCheck | null;
+  suas_fitment?: SuasFitmentStatus | null;
+  warnings: string[];
+  errors: string[];
+}
+
+export type QuoteSourceType =
+  | "manual_seed"
+  | "shopify_json"
+  | "json_ld_offer"
+  | "html_microdata";
+
+export interface SkuVendorQuote {
+  listing_id: number;
+  sku: string;
+  vendor_id: string;
+  vendor_name: string;
+  product_url: string;
+  source_rank: number;
+  is_dtc_only: boolean;
+  price_cents: number;
+  currency: string;
+  in_stock: boolean;
+  shipping_cents?: number | null;
+  shipping_note?: string | null;
+  colorway?: Colorway | null;
+  source_type: QuoteSourceType;
+  observed_at: string;
+  fetched_at: string;
+  stale: boolean;
+  last_checked_at?: string | null;
+  last_error?: string | null;
+}
+
+export interface QuotesResponseV5 {
+  sku: string;
+  colorway?: Colorway | null;
+  sources: SkuVendorQuote[];
+  source_count: number;
+  direct_only_limited: boolean;
+  all_out_of_stock: boolean;
+  stale: boolean;
+  last_checked_at?: string | null;
+  shipping_note?: string | null;
+}
+
+export interface BuildV5WriteResponse {
+  persisted: boolean;
+  valid: boolean;
+  id?: string | null;
+  version?: number | null;
+  name?: string | null;
+  catalog_version?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  build?: BuildTreeV5 | null;
+  evaluation: BuildEvaluationV5;
+}
+
+export interface BuildV5DetailResponse {
+  id: string;
+  name: string;
+  version: number;
+  platform_sku: string;
+  catalog_version?: number | null;
+  colorway?: Colorway | null;
+  regulation_policy?: RegulationPolicy | null;
+  operational_role?: OperationalRole | null;
+  total_msrp_cents: number;
+  total_market_cents?: number | null;
+  savings_cents?: number | null;
+  direct_only_limited: boolean;
+  source_count: number;
+  created_at: string;
+  updated_at: string;
+  build: BuildTreeV5;
+  evaluation: BuildEvaluationV5;
+}
+
