@@ -1,0 +1,20 @@
+sku,vendor_id,product_url,source_rank,is_dtc_only,notes
+crye-jpc-2-0,crye_precision_direct,https://www.cryeprecision.com/jpc-2-0,1,TRUE,DTC-only manufacturer direct (allowlisted)
+crye-avs-plate-carrier,crye_precision_direct,https://www.cryeprecision.com/avs-plate-carrier,1,TRUE,DTC-only manufacturer direct (allowlisted)
+ferro-fcpc-v5,ferro_concepts_direct,https://ferroconcepts.com/products/fcpc-v5-base,1,TRUE,DTC-only manufacturer direct (allowlisted)
+ferro-slickster,ferro_concepts_direct,https://ferroconcepts.com/products/the-slickster,1,TRUE,DTC-only manufacturer direct (allowlisted)
+spiritus-lv119-overt,spiritus_systems_direct,https://www.spiritussystems.com/lv-119-overt-front-rear-bags,1,TRUE,DTC-only manufacturer direct (allowlisted)
+spiritus-lv119-covert,spiritus_systems_direct,https://www.spiritussystems.com/lv-119-covert-front-rear-bags,1,TRUE,DTC-only manufacturer direct (allowlisted)
+shaw-arc-v2,skd_tactical,https://www.skdtac.com/shaw-concepts-arc-v2,1,FALSE,Authorized dealer listing (allowlisted); manufacturer DTC not in allowlist
+mayflower-apc,skd_tactical,https://www.skdtac.com/velocity-systems-mayflower-apc,1,FALSE,Authorized dealer listing (allowlisted); manufacturer DTC not in allowlist
+mayflower-apc,op_tactical,https://www.optactical.com/mayflower-assault-plate-carrier.html,2,FALSE,Authorized dealer listing (allowlisted)
+hrt-hrac,skd_tactical,https://www.skdtac.com/hrt-hrac-rifle-plate-carrier,1,FALSE,Authorized dealer listing (allowlisted); manufacturer DTC not in allowlist
+spiritus-mk4-micro-fight,spiritus_systems_direct,https://www.spiritussystems.com/micro-fight-chest-rig-mk4,1,TRUE,DTC-only manufacturer direct (allowlisted)
+ferro-chesty-rig-mini,ferro_concepts_direct,https://ferroconcepts.com/products/the-chesty-rig-mini-harness,1,TRUE,DTC-only manufacturer direct (allowlisted)
+esstac-kywi-556-double,esstac_direct,https://esstac.com/5-56-double-kywi-shorty,1,TRUE,DTC-only manufacturer direct (allowlisted)
+esstac-kywi-9mm-double,esstac_direct,https://esstac.com/double-pistol-kywi-pouch,1,TRUE,DTC-only manufacturer direct (allowlisted)
+spiritus-556-single-kywi,spiritus_systems_direct,https://www.spiritussystems.com/556-single-rifle-magazine-insert,1,TRUE,DTC-only manufacturer direct (allowlisted)
+axl-avp-ktar-3s,axl_advanced_direct,https://www.axladvanced.com/products/avp-ktar,1,TRUE,DTC-only manufacturer direct (allowlisted)
+ferro-back-panel-banger,ferro_concepts_direct,https://ferroconcepts.com/products/back-panel-banger-zip-on,1,TRUE,DTC-only manufacturer direct (allowlisted)
+bcs-smg-double-pouch,beez_combat_systems_direct,https://www.beezcombatsystems.com/products/smg-double-magazine-pouch,1,TRUE,DTC-only manufacturer direct (allowlisted)
+esstac-556-triple-kywi-placard,esstac_direct,https://esstac.com/5-56-triple-kywi-shorty,1,TRUE,DTC-only manufacturer direct (allowlisted); PROVISIONAL until SPEC_05 Section 7 confirmed

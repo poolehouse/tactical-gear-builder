@@ -1,13 +1,13 @@
 //! Spec 05 3D asset catalog models.
 //!
-//! Serde models mirroring the **exact** CSV column headers of
-//! `vendors_allowlist.csv`, `catalog_skus.csv`, `vendor_listings.csv`, and
-//! `asset_3d_manifest.csv` (see `docs/specs/SPEC_05.md` Section 2).
+//! Serde models mirroring the canonical reconciled CSV headers in
+//! `crates/data-ingest/data/` (vendors_allowlist, catalog_skus,
+//! vendor_listings, asset_3d_manifest).
 //!
 //! Every model uses `#[serde(deny_unknown_fields)]` so an unknown or missing
 //! required column fails closed rather than being silently ignored.
-//! Numeric cells (`msrp_cents`, `rank`) are captured as `String` and parsed
-//! manually so validation errors carry row/column context.
+//! Numeric cells (`msrp_cents`, `weight_grams`, `source_rank`) are captured as
+//! `String` and parsed manually so validation errors carry row/column context.
 
 #![allow(missing_docs)]
 
@@ -25,13 +25,25 @@ pub const MATERIAL_SLOTS: &[&str] = &[
     "non_nir_electronics",
 ];
 
-/// Valid `compliance_tier` values.
-pub const COMPLIANCE_TIERS: &[&str] = &["us_berry", "us_usmca", "nato_allied"];
+/// Valid `compliance_tier` values (canonical reconciled CSV).
+pub const COMPLIANCE_TIERS: &[&str] = &[
+    "US_MILITARY_BERRY",
+    "US_BERRY",
+    "US_USMCA",
+    "NATO_ALLIED",
+    "COMMERCIAL",
+];
+
+/// Valid `material_rigidity` values.
+pub const MATERIAL_RIGIDITIES: &[&str] = &["soft_goods", "rigid"];
+
+/// Valid `rig_zone` values.
+pub const RIG_ZONES: &[&str] = &["plate_carrier", "chest_rig", "battle_belt", "helmet", "pack"];
 
 /// Chinese origin codes rejected case-insensitively (substring match).
 pub const CN_ORIGIN_CODES: &[&str] = &["cn", "chn", "china"];
 
-/// Valid categories and their triangle budgets (Spec 05 Section 3.3).
+/// Triangle budgets (Spec 05 Section 3.3 guidance; mapped to real categories).
 pub const CATEGORY_BUDGET_CARRIER_BELT_PACK: usize = 25_000;
 pub const CATEGORY_BUDGET_POUCH_ADAPTER_PAYLOAD: usize = 8_000;
 
@@ -45,68 +57,76 @@ pub const RENDER_READY_FALSE: &str = "FALSE";
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VendorAllowlistRow {
-    #[serde(rename = "vendor_id")]
     pub vendor_id: String,
-    #[serde(rename = "vendor_name")]
-    pub vendor_name: String,
-    #[serde(rename = "country_code")]
-    pub country_code: String,
+    pub display_name: String,
+    pub base_url: String,
+    pub shipping_note: Option<String>,
+    pub region: String,
+    pub verified_authorized: String,
 }
 
 /// Row of `catalog_skus.csv`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CatalogSkuRow {
-    #[serde(rename = "sku")]
     pub sku: String,
-    #[serde(rename = "product_name")]
-    pub product_name: String,
-    #[serde(rename = "category")]
+    pub name: String,
+    pub brand: String,
     pub category: String,
-    #[serde(rename = "made_in_country")]
-    pub made_in_country: String,
-    #[serde(rename = "msrp_cents")]
-    pub msrp_cents: String,
-    #[serde(rename = "compliance_tier")]
+    pub kind: String,
+    pub rig_zone: String,
     pub compliance_tier: String,
-    #[serde(rename = "nir_status")]
+    pub berry_compliant: String,
+    pub made_in_country: String,
     pub nir_status: String,
-    #[serde(rename = "render_ready")]
+    pub mil_dtl_32439b_compliant: String,
+    pub default_nir_reflectance: String,
+    pub pals_columns: String,
+    pub pals_rows: String,
+    pub zipper_standard: String,
+    pub material_rigidity: String,
+    pub weight_oz: String,
+    pub weight_grams: String,
+    pub msrp_cents: String,
+    pub suas_payload_class: String,
+    pub suas_length_mm: Option<String>,
+    pub suas_width_mm: Option<String>,
+    pub suas_height_mm: Option<String>,
+    pub suas_weight_g: Option<String>,
     pub render_ready: String,
-    #[serde(rename = "glb_path")]
     pub glb_path: Option<String>,
+    pub required_empties: Option<String>,
+    pub required_material_slots: Option<String>,
+    pub notes: Option<String>,
 }
 
 /// Row of `vendor_listings.csv`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VendorListingRow {
-    #[serde(rename = "listing_id")]
-    pub listing_id: String,
-    #[serde(rename = "sku")]
     pub sku: String,
-    #[serde(rename = "vendor_id")]
     pub vendor_id: String,
-    #[serde(rename = "rank")]
-    pub rank: String,
+    pub product_url: String,
+    pub source_rank: String,
+    pub is_dtc_only: String,
+    pub notes: Option<String>,
 }
 
-/// Row of `asset_3d_manifest.csv` (optional file).
+/// Row of `asset_3d_manifest.csv` (optional file, keyed by sku).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Asset3dManifestRow {
-    #[serde(rename = "sku")]
     pub sku: String,
-    #[serde(rename = "glb_path")]
+    pub render_ready: String,
     pub glb_path: String,
-    #[serde(rename = "zone_nodes")]
-    pub zone_nodes: Option<String>,
-    #[serde(rename = "sock_nodes")]
-    pub sock_nodes: Option<String>,
-    #[serde(rename = "port_nodes")]
-    pub port_nodes: Option<String>,
-    #[serde(rename = "material_slots")]
-    pub material_slots: Option<String>,
+    pub rig_zone: String,
+    pub material_rigidity: String,
+    pub weight_grams: String,
+    pub required_empties: Option<String>,
+    pub required_material_slots: Option<String>,
+    pub default_nir_reflectance: String,
+    pub nir_status: String,
+    pub mil_dtl_32439b_compliant: String,
 }
 
 /// Fully validated in-memory catalog, ready for glTF validation.
@@ -279,25 +299,52 @@ pub fn is_cn_origin(value: &str) -> bool {
     CN_ORIGIN_CODES.iter().any(|code| hay.contains(code))
 }
 
-/// Split a `\|`-separated manifest cell into trimmed, non-empty tokens.
-pub fn split_pipe(cell: Option<&str>) -> Vec<String> {
+/// Split a list cell into trimmed, non-empty tokens.
+///
+/// Accepts `;` (canonical reconciled format) and `|` (legacy/manifest style).
+pub fn split_list(cell: Option<&str>) -> Vec<String> {
     match cell {
-        None | Some("") => Vec::new(),
-        Some(s) => s
-            .split('|')
-            .map(|t| t.trim().to_string())
-            .filter(|t| !t.is_empty())
-            .collect(),
+        None => Vec::new(),
+        Some(s) => {
+            let s = s.trim();
+            if s.is_empty() {
+                return Vec::new();
+            }
+            s.split([';', '|'])
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .collect()
+        }
     }
 }
 
-/// Triangle budget for a category (Spec 05 Section 3.3).
+/// Back-compat alias.
+pub fn split_pipe(cell: Option<&str>) -> Vec<String> {
+    split_list(cell)
+}
+
+/// Triangle budget for a category (Spec 05 Section 3.3 guidance).
+///
+/// Canonical CSV categories are mapped conservatively:
+/// - carriers/chest_rigs/belts/packs/back panels/cummerbunds/helmets => 25k
+/// - pouches/placards/adapters/holsters/accessories/payloads => 8k
 pub fn tri_budget_for_category(category: &str) -> Option<usize> {
     match category {
-        "carrier" | "belt" | "pack" => Some(CATEGORY_BUDGET_CARRIER_BELT_PACK),
-        "pouch" | "adapter" | "payload" => Some(CATEGORY_BUDGET_POUCH_ADAPTER_PAYLOAD),
+        "carrier" | "belt" | "pack" | "plate_carrier" | "chest_rig" | "back_panel"
+        | "cummerbund" | "helmet" => Some(CATEGORY_BUDGET_CARRIER_BELT_PACK),
+        "pouch" | "adapter" | "payload" | "placard" | "holster" | "accessory" | "radio" => {
+            Some(CATEGORY_BUDGET_POUCH_ADAPTER_PAYLOAD)
+        }
         _ => None,
     }
+}
+
+/// Returns true when required empty prefixes are present (zone + sock/port).
+pub fn has_required_empty_prefixes(empties: &[String]) -> bool {
+    let has_zone = empties.iter().any(|e| e.starts_with("zone_"));
+    let has_sock = empties.iter().any(|e| e.starts_with("sock_"));
+    let has_port = empties.iter().any(|e| e.starts_with("port_"));
+    has_zone && (has_sock || has_port)
 }
 
 /// Whether a category has a defined Spec 05 triangle budget.

@@ -1,0 +1,14 @@
+vendor_id,display_name,base_url,shipping_note,region,verified_authorized
+crye_precision_direct,Crye Precision Direct,https://www.cryeprecision.com,Free CONUS shipping over $150; DTC lead times vary,US,TRUE
+ferro_concepts_direct,Ferro Concepts Direct,https://ferroconcepts.com,Free CONUS shipping over $150; made-to-order windows may apply,US,TRUE
+spiritus_systems_direct,Spiritus Systems Direct,https://www.spiritussystems.com,Free CONUS shipping over $100; Berry-compliant DTC catalog,US,TRUE
+mos_tactical_direct,MOS Tactical Direct,https://www.mostactical.com,Shipping calculated at checkout; authorized US dealer,US,TRUE
+nylon_works_8492_direct,8492 Nylon Works Direct,https://www.8492nylonworks.com,Small-batch DTC; shipping quoted at checkout,US,TRUE
+axl_advanced_direct,AXL Advanced Direct,https://www.axladvanced.com,Free CONUS shipping over $99; adapter hardware specialist,US,TRUE
+beez_combat_systems_direct,Beez Combat Systems Direct,https://www.beezcombatsystems.com,Made-in-USA DTC; shipping calculated at checkout,US,TRUE
+tracer_tactical_direct,Tracer Tactical Direct,https://www.tracertactical.com,DTC nylon goods; shipping calculated at checkout,US,TRUE
+esstac_direct,Esstac Direct,https://esstac.com,Made-in-USA DTC; lead times posted per product,US,TRUE
+op_tactical,OP Tactical,https://www.optactical.com,Authorized dealer; free shipping promos vary,US,TRUE
+offbase_supply_co,Offbase Supply Co.,https://www.offbase.co,Authorized dealer; shipping calculated at checkout,US,TRUE
+tactical_distributors,Tactical Distributors,https://www.tacticaldistributors.com,Authorized dealer; free CONUS shipping threshold varies,US,TRUE
+skd_tactical,SKD Tactical,https://www.skdtac.com,Authorized dealer; free shipping over $99 (select items),US,TRUE

@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Emit minimal valid binary .glb test fixtures (stdlib only, no Blender).
 
-Writes Spec 05 test fixtures into
-`crates/data-ingest/tests/fixtures/`:
+Writes Spec 05 test fixtures into `crates/data-ingest/tests/fixtures/`:
 
-  * valid_carrier.glb   - declared empty nodes + allowed materials, in budget
-  * bad_missing_empty.glb - missing declared `zone_front_pals` empty node
-  * bad_material_slot.glb - contains illegal material `Material.001`
-  * bad_missing_port.glb  - missing declared `port_usb_c_internal` node
+  * valid_carrier.glb      - declared empty nodes + allowed materials, in budget
+  * bad_missing_empty.glb  - missing declared `zone_front` empty node
+  * bad_material_slot.glb  - contains illegal material `Material.001`
+  * bad_missing_port.glb   - missing declared `port_zipper_mount` node
 
 Usage:
     python3 scripts/gen_test_glbs.py
 """
+
+from __future__ import annotations
 
 import json
 import struct
@@ -19,32 +20,32 @@ from pathlib import Path
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "crates" / "data-ingest" / "tests" / "fixtures"
 
-ALLOWED_MATERIALS = ["fabric_main", "webbing", "velcro", "hardware_polymer", "non_nir_electronics"]
+ALLOWED_MATERIALS = [
+    "fabric_main",
+    "webbing",
+    "velcro",
+    "hardware_polymer",
+    "non_nir_electronics",
+]
 
 
 def _chunk(chunk_type: bytes, payload: bytes) -> bytes:
+    # GLB chunks must be 4-byte aligned.
+    pad = (-len(payload)) % 4
+    if pad:
+        payload = payload + (b" " if chunk_type == b"JSON" else b"\x00") * pad
     return struct.pack("<I", len(payload)) + chunk_type + payload
 
 
-def build_glb(nodes, materials, positions, indices) -> bytes:
-    """Build a minimal valid glTF 2.0 .glb binary.
-
-    `nodes`      -> list of node dicts (each at least {"name": ...})
-    `materials`  -> list of material names (strings)
-    `positions`  -> flat list of floats (XYZXYZ...)
-    `indices`    -> list of int triangle indices
-    """
-    # JSON payload.
-    num_vertices = len(positions) // 3
+def build_glb(nodes: list[dict], materials: list[str], positions: list[float], indices: list[int]) -> bytes:
+    """Build a minimal valid glTF 2.0 .glb binary."""
     pos_bytes = struct.pack("<" + "f" * len(positions), *positions)
     idx_bytes = struct.pack("<" + "H" * len(indices), *indices)
-    bin_data = pos_bytes + idx_bytes
+    # pad bin to 4-byte alignment
+    pad = (-len(pos_bytes + idx_bytes)) % 4
+    bin_data = pos_bytes + idx_bytes + (b"\x00" * pad)
 
-    pos_view = 0
-    idx_view = 1
-    pos_accessor = 0
-    idx_accessor = 1
-
+    num_vertices = len(positions) // 3
     json_doc = {
         "asset": {"version": "2.0", "generator": "scripts/gen_test_glbs.py"},
         "scene": 0,
@@ -55,9 +56,10 @@ def build_glb(nodes, materials, positions, indices) -> bytes:
             {
                 "primitives": [
                     {
-                        "attributes": {"POSITION": pos_accessor},
-                        "indices": idx_accessor,
-                        "material": 0 if materials else None,
+                        "attributes": {"POSITION": 0},
+                        "indices": 1,
+                        **({"material": 0} if materials else {}),
+                        "mode": 4,
                     }
                 ]
             }
@@ -69,30 +71,25 @@ def build_glb(nodes, materials, positions, indices) -> bytes:
         ],
         "accessors": [
             {
-                "bufferView": pos_view,
+                "bufferView": 0,
                 "byteOffset": 0,
                 "componentType": 5126,  # FLOAT
                 "count": num_vertices,
                 "type": "VEC3",
-                "max": [max(positions[i::3])] if positions else [0],
-                "min": [min(positions[i::3])] if positions else [0],
+                "max": [max(positions[0::3]), max(positions[1::3]), max(positions[2::3])],
+                "min": [min(positions[0::3]), min(positions[1::3]), min(positions[2::3])],
             },
             {
-                "bufferView": idx_view,
-                "byteOffset": len(pos_bytes),
+                "bufferView": 1,
+                "byteOffset": 0,
                 "componentType": 5123,  # UNSIGNED_SHORT
                 "count": len(indices),
                 "type": "SCALAR",
             },
         ],
     }
-    # Drop material index when there are no materials (null is fine for glTF).
-    if not materials:
-        json_doc["meshes"][0]["primitives"][0].pop("material", None)
 
-    json_bytes = json.dumps(json_doc).encode("utf-8")
-
-    header = b"glTF" + struct.pack("<II", 2, 0)  # version, length patched below
+    json_bytes = json.dumps(json_doc, separators=(",", ":")).encode("utf-8")
     chunks = _chunk(b"JSON", json_bytes) + _chunk(b"BIN\x00", bin_data)
     total = 12 + len(chunks)
     header = b"glTF" + struct.pack("<II", 2, total)
@@ -111,32 +108,35 @@ def empty_node(name: str) -> dict:
 
 
 def main() -> None:
-    # A tiny in-budget mesh: 4 vertices, 2 triangles (6 tris? no, 2 triangles).
-    positions = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]
-    indices = [0, 1, 2, 0, 2, 3]  # 2 triangles => 6 indices => 2 tris
+    # Tiny in-budget mesh: 2 triangles.
+    positions = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0]
+    indices = [0, 1, 2, 0, 2, 3]
 
+    # Canonical names align with reconciled manifest/csv empty naming.
     carrier_nodes = [
-        empty_node("zone_front_pals"),
-        empty_node("sock_crye_zip_rear"),
-        empty_node("port_usb_c_internal"),
+        empty_node("zone_mount"),
+        empty_node("zone_front"),
+        empty_node("sock_placard"),
+        empty_node("port_zipper_mount"),
         {"name": "carrier_mesh", "mesh": 0},
     ]
 
-    # 1. valid_carrier.glb : declared nodes present, allowed materials, 2 tris <= 25_000.
+    # 1. valid_carrier.glb
     write_fixture(
         "valid_carrier.glb",
-        build_glb(carrier_nodes, ALLOWED_MATERIALS[:4], positions, indices),
+        build_glb(carrier_nodes, ["fabric_main", "webbing", "velcro", "hardware_polymer"], positions, indices),
     )
 
-    # 2. bad_missing_empty.glb : missing declared `zone_front_pals`.
+    # 2. bad_missing_empty.glb : missing declared `zone_front`.
     missing_empty_nodes = [
-        empty_node("sock_crye_zip_rear"),
-        empty_node("port_usb_c_internal"),
+        empty_node("zone_mount"),
+        empty_node("sock_placard"),
+        empty_node("port_zipper_mount"),
         {"name": "carrier_mesh", "mesh": 0},
     ]
     write_fixture(
         "bad_missing_empty.glb",
-        build_glb(missing_empty_nodes, ALLOWED_MATERIALS[:2], positions, indices),
+        build_glb(missing_empty_nodes, ["fabric_main", "webbing"], positions, indices),
     )
 
     # 3. bad_material_slot.glb : illegal material `Material.001`.
@@ -145,15 +145,16 @@ def main() -> None:
         build_glb(carrier_nodes, ["fabric_main", "Material.001"], positions, indices),
     )
 
-    # 4. bad_missing_port.glb : missing declared `port_usb_c_internal`.
+    # 4. bad_missing_port.glb : missing declared `port_zipper_mount`.
     missing_port_nodes = [
-        empty_node("zone_front_pals"),
-        empty_node("sock_crye_zip_rear"),
+        empty_node("zone_mount"),
+        empty_node("zone_front"),
+        empty_node("sock_placard"),
         {"name": "carrier_mesh", "mesh": 0},
     ]
     write_fixture(
         "bad_missing_port.glb",
-        build_glb(missing_port_nodes, ALLOWED_MATERIALS[:2], positions, indices),
+        build_glb(missing_port_nodes, ["fabric_main", "webbing"], positions, indices),
     )
 
     print("done")

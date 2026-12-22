@@ -8,7 +8,7 @@
 
 #![allow(missing_docs)]
 
-use crate::v5_models::{self, Asset3dManifestRow, V5Error};
+use crate::v5_models::{self, Asset3dManifestRow, CatalogSkuRow, V5Error};
 use gltf::Gltf;
 use std::collections::HashSet;
 use std::path::Path;
@@ -19,14 +19,15 @@ use std::path::Path;
 ///
 /// - Fails closed if the file is missing or the binary is malformed.
 /// - Fails closed if any SSOT-declared `zone_*`/`sock_*`/`port_*` Empty node
-///   (from `manifest`) is missing from the glTF scene node tree.
+///   (from manifest/catalog row) is missing from the glTF scene node tree.
 /// - Fails closed if any material name falls outside the 5 allowed Spec 05
-///   slots, or if a slot required by `manifest.material_slots` is omitted.
+///   slots, or if a slot required by SSOT is omitted.
 /// - Fails closed if any triangle primitive exceeds the category budget.
 pub fn validate_glb(
     glb_path: &Path,
     category: &str,
     manifest: Option<&Asset3dManifestRow>,
+    catalog_row: Option<&CatalogSkuRow>,
 ) -> Result<(), V5Error> {
     if !glb_path.is_file() {
         return Err(V5Error::GlbMissing {
@@ -44,8 +45,8 @@ pub fn validate_glb(
         }
     };
 
-    validate_empty_nodes(&gltf, glb_path, manifest)?;
-    validate_materials(&gltf, glb_path, manifest)?;
+    validate_empty_nodes(&gltf, glb_path, manifest, catalog_row)?;
+    validate_materials(&gltf, glb_path, manifest, catalog_row)?;
     validate_triangle_budget(&gltf, category, glb_path)?;
 
     Ok(())
@@ -53,7 +54,6 @@ pub fn validate_glb(
 
 /// Recursively collect every node name reachable from a node iterator.
 fn collect_node_names<'a>(nodes: impl Iterator<Item = gltf::Node<'a>>, out: &mut HashSet<String>) {
-
     for node in nodes {
         if let Some(name) = node.name() {
             out.insert(name.to_string());
@@ -62,36 +62,68 @@ fn collect_node_names<'a>(nodes: impl Iterator<Item = gltf::Node<'a>>, out: &mut
     }
 }
 
+/// Declared empty nodes come from manifest columns when present, otherwise
+/// from the canonical catalog row's `required_empties` (semicolon-delimited).
+fn declared_empties(
+    manifest: Option<&Asset3dManifestRow>,
+    catalog_row: Option<&CatalogSkuRow>,
+) -> Vec<String> {
+    if let Some(m) = manifest {
+        let mut out = Vec::new();
+        out.extend(v5_models::split_list(m.required_empties.as_deref()));
+        // Back-compat: legacy split columns if they exist in old manifests.
+        // (Current manifest uses required_empties only.)
+        let _ = &m;
+        if !out.is_empty() {
+            return out;
+        }
+    }
+    if let Some(c) = catalog_row {
+        return v5_models::split_list(c.required_empties.as_deref());
+    }
+    Vec::new()
+}
+
+fn declared_material_slots(
+    manifest: Option<&Asset3dManifestRow>,
+    catalog_row: Option<&CatalogSkuRow>,
+) -> Vec<String> {
+    if let Some(m) = manifest {
+        let slots = v5_models::split_list(m.required_material_slots.as_deref());
+        if !slots.is_empty() {
+            return slots;
+        }
+    }
+    if let Some(c) = catalog_row {
+        return v5_models::split_list(c.required_material_slots.as_deref());
+    }
+    Vec::new()
+}
+
 /// Section 3.1: SSOT-declared `zone_*`/`sock_*`/`port_*` Empty nodes must all
 /// be present in the glTF scene node tree.
 fn validate_empty_nodes(
     gltf: &Gltf,
     glb_path: &Path,
     manifest: Option<&Asset3dManifestRow>,
+    catalog_row: Option<&CatalogSkuRow>,
 ) -> Result<(), V5Error> {
-    let Some(manifest) = manifest else {
+    let declared = declared_empties(manifest, catalog_row);
+    if declared.is_empty() {
         return Ok(()); // no SSOT declaration => nothing to assert
-    };
+    }
 
     let mut node_names = HashSet::new();
     for scene in gltf.scenes() {
         collect_node_names(scene.nodes(), &mut node_names);
     }
 
-    let declared: Vec<Vec<String>> = vec![
-        v5_models::split_pipe(manifest.zone_nodes.as_deref()),
-        v5_models::split_pipe(manifest.sock_nodes.as_deref()),
-        v5_models::split_pipe(manifest.port_nodes.as_deref()),
-    ];
-
-    for nodes in declared {
-        for node in nodes {
-            if !node_names.contains(&node) {
-                return Err(V5Error::GlbMissingEmptyNode {
-                    path: glb_path.to_path_buf(),
-                    node,
-                });
-            }
+    for node in declared {
+        if !node_names.contains(&node) {
+            return Err(V5Error::GlbMissingEmptyNode {
+                path: glb_path.to_path_buf(),
+                node,
+            });
         }
     }
     Ok(())
@@ -103,14 +135,12 @@ fn validate_materials(
     gltf: &Gltf,
     glb_path: &Path,
     manifest: Option<&Asset3dManifestRow>,
+    catalog_row: Option<&CatalogSkuRow>,
 ) -> Result<(), V5Error> {
     let allowed: HashSet<&str> = v5_models::MATERIAL_SLOTS.iter().copied().collect();
-    let mut required_slots: HashSet<String> = HashSet::new();
-    if let Some(manifest) = manifest {
-        for slot in v5_models::split_pipe(manifest.material_slots.as_deref()) {
-            required_slots.insert(slot);
-        }
-    }
+    let required_slots: HashSet<String> = declared_material_slots(manifest, catalog_row)
+        .into_iter()
+        .collect();
 
     let mut present: HashSet<String> = HashSet::new();
     for material in gltf.materials() {
