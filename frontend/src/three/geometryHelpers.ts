@@ -15,7 +15,7 @@ import {
   type RigMaterialController,
 } from "./materials";
 
-export const PALS_CELL_PITCH_M = 0.0381; // 1.5" horizontal/vertical tactical PALS cell pitch
+export const PALS_CELL_PITCH_M = 0.0254; // 1-inch (0.0254 m) tactical PALS cell pitch
 
 export interface GeometryBuildContext {
   materials: RigMaterialController;

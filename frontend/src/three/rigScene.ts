@@ -12,10 +12,12 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  Object3D,
   PlaneGeometry,
   Raycaster,
   RingGeometry,
   Scene,
+  SpotLight,
   TubeGeometry,
   Vector2,
   Vector3,
@@ -31,6 +33,7 @@ import type {
   MountZoneDef,
   NodeEvaluationV5,
   PortLinkValidation,
+  RigZone,
   SuasFitmentStatus,
 } from "../types";
 import {
@@ -40,12 +43,39 @@ import {
   PALS_CELL_PITCH_M,
 } from "./geometryHelpers";
 import {
+  cloneCachedGlb,
+  loadGlbTemplate,
+  resolveGlbPath,
+} from "./gltfAssetLoader";
+import {
+  assertAllowedMaterialSlot,
   createRigMaterialController,
   DIAGNOSTIC_COLORS,
   type DiagnosticTintMode,
   type NirAuditClass,
   type RigMaterialController,
 } from "./materials";
+import { buildObbFromLocalBox, type Obb3D, testObbOverlap } from "./obbCollision";
+
+export const ALL_RIG_ZONES: readonly RigZone[] = [
+  "plate_carrier",
+  "chest_rig",
+  "battle_belt",
+  "helmet",
+  "pack",
+] as const;
+
+export type ZoneVisibilityMap = Record<RigZone, boolean>;
+
+export function createDefaultZoneVisibility(): ZoneVisibilityMap {
+  return {
+    plate_carrier: true,
+    chest_rig: true,
+    battle_belt: true,
+    helmet: true,
+    pack: true,
+  };
+}
 
 export type PickTarget =
   | {
@@ -71,16 +101,38 @@ export interface RigSceneOptions {
   selectedZoneEmpty: string | null;
   pendingSku: string | null;
   nirAuditMode: boolean;
+  visibleZones?: ZoneVisibilityMap;
+}
+
+export interface RigReadinessMetrics {
+  loadedGlbCount: number;
+  loadedGlbUrls: string[];
+  pendingGlbCount: number;
+  boundsValid: boolean;
+  visibleZones: ZoneVisibilityMap;
 }
 
 interface PlacedNodeRecord {
   node: BuildNode;
   parentId: string | null;
+  rigZone: RigZone;
   item: CatalogItemV5 | null;
   evalNode: NodeEvaluationV5 | null;
   rootGroup: Group;
-  empties: Map<string, Group>;
+  visualGroup: Group;
+  gearMeshes: Mesh[];
+  empties: Map<string, Object3D>;
+  localGearBox: Box3;
   boundingSize: [number, number, number];
+  isRoot: boolean;
+  isGlbBacked: boolean;
+  colorway: Colorway;
+  nirAuditClass: NirAuditClass;
+  nirReflectance: number;
+  diagnosticMode: DiagnosticTintMode;
+  selected: boolean;
+  worldBox?: Box3;
+  obb?: Obb3D;
 }
 
 interface PalsCellVisual {
@@ -135,7 +187,7 @@ function topologicalFlatOrder(flat: FlatBuildEntry[]): FlatBuildEntry[] {
       byId.set(entry.node.instance_id, idx);
     }
   });
-  const state = new Uint8Array(flat.length); // 0 unvisited, 1 visiting, 2 done
+  const state = new Uint8Array(flat.length);
   const ordered: FlatBuildEntry[] = [];
 
   const visit = (idx: number): void => {
@@ -158,21 +210,27 @@ function topologicalFlatOrder(flat: FlatBuildEntry[]): FlatBuildEntry[] {
   return ordered;
 }
 
-function disposeObjectSubtree(obj: Group): void {
+function disposeObjectSubtree(obj: Object3D): void {
   obj.traverse((child) => {
     const maybeMesh = child as Mesh;
-    if (maybeMesh.geometry) {
+    if (maybeMesh.geometry && !maybeMesh.userData?.isSharedGlbGeometry) {
       maybeMesh.geometry.dispose();
     }
     const mat = (maybeMesh as { material?: unknown }).material;
+    const disposeSingleMat = (m: unknown) => {
+      if (
+        m &&
+        typeof (m as { dispose?: () => void }).dispose === "function" &&
+        !(m as { userData?: { managedByController?: boolean } }).userData
+          ?.managedByController
+      ) {
+        (m as { dispose: () => void }).dispose();
+      }
+    };
     if (Array.isArray(mat)) {
-      mat.forEach((m) => {
-        if (m && typeof (m as { dispose?: () => void }).dispose === "function") {
-          (m as { dispose: () => void }).dispose();
-        }
-      });
-    } else if (mat && typeof (mat as { dispose?: () => void }).dispose === "function") {
-      (mat as { dispose: () => void }).dispose();
+      mat.forEach(disposeSingleMat);
+    } else {
+      disposeSingleMat(mat);
     }
   });
 }
@@ -200,10 +258,65 @@ function dimsToMeters(dims: DimensionsMm): [number, number, number] {
   ];
 }
 
+function isIdentityRotation(obj: Object3D): boolean {
+  const q = obj.quaternion;
+  return (
+    Math.abs(q.x) < 1e-4 &&
+    Math.abs(q.y) < 1e-4 &&
+    Math.abs(q.z) < 1e-4 &&
+    Math.abs(Math.abs(q.w) - 1) < 1e-4
+  );
+}
+
+/**
+ * Orient zero-rotation Blender empties on rear/side faces outward along +Z
+ * local so attached child gear and interactive PALS grids face away from
+ * the carrier body rather than inward.
+ */
+function normalizeEmptyOutwardOrientation(name: string, obj: Object3D): void {
+  if (!isIdentityRotation(obj)) return;
+  if (
+    name === "zone_rear" ||
+    name === "sock_back_panel" ||
+    name === "port_zipper_rear" ||
+    name === "zone_harness"
+  ) {
+    obj.rotation.y = Math.PI;
+  } else if (name === "zone_cummerbund_left" || name === "zone_cummerbund_right") {
+    const sign = obj.position.x >= 0 ? 1 : -1;
+    obj.rotation.y = sign * (Math.PI / 2);
+  }
+}
+
+function isDescendantOrSelf(
+  candidateId: string,
+  potentialAncestorId: string,
+  placedById: Map<string, PlacedNodeRecord>
+): boolean {
+  let curr: string | null = candidateId;
+  let guard = 0;
+  while (curr && guard < 32) {
+    if (curr === potentialAncestorId) return true;
+    curr = placedById.get(curr)?.parentId ?? null;
+    guard += 1;
+  }
+  return false;
+}
+
+function isObjectEffectivelyVisible(obj: Object3D): boolean {
+  let curr: Object3D | null = obj;
+  while (curr) {
+    if (!curr.visible) return false;
+    curr = curr.parent;
+  }
+  return true;
+}
+
 /**
  * Deterministic 3D tactical rig scene manager wrapping Three.js WebGPU scene
- * graph, articulated asset assembly, PALS interactive grid cells, sUAS
- * InternalBay wireframes, PortLink arcs, and pointer raycasting.
+ * graph, real `.glb` asset instantiation with procedural fallback, canonical
+ * empty extraction, 1-inch PALS grid snapping, SAT OBB collision detection,
+ * multi-zone rig stack visibility, and White-Phosphor IR SpotLight audit.
  */
 export class TacticalRigScene {
   public readonly scene: Scene;
@@ -211,14 +324,51 @@ export class TacticalRigScene {
 
   private readonly rigRoot: Group;
   private readonly studioGroup: Group;
+  private readonly zoneGroups = new Map<RigZone, Group>();
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
 
+  private hemiLight!: HemisphereLight;
+  private ambientLight!: AmbientLight;
+  private keyLight!: DirectionalLight;
+  private rimLight!: DirectionalLight;
+  private backFillLight!: DirectionalLight;
+  private irSpotLight!: SpotLight;
+  private irSpotTarget!: Object3D;
+  private irAzimuthDeg = 28;
+  private irElevationDeg = 22;
+
   private pickables: Mesh[] = [];
   private palsCells: PalsCellVisual[] = [];
-  private hoveredCell: { parentInstanceId: string; zoneEmpty: string; col: number; row: number } | null =
-    null;
+  private placedById = new Map<string, PlacedNodeRecord>();
+  private nodeVisualEntries: Array<{
+    instanceId: string;
+    rigZone: RigZone;
+    visualGroup: Group;
+  }> = [];
+  private portLinkEntries: Array<{
+    fromZone: RigZone;
+    toZone: RigZone;
+    mesh: Mesh;
+  }> = [];
+
+  private visibleZones: ZoneVisibilityMap = createDefaultZoneVisibility();
+  private hoveredCell: {
+    parentInstanceId: string;
+    zoneEmpty: string;
+    col: number;
+    row: number;
+  } | null = null;
   private lastPendingItem: CatalogItemV5 | null = null;
+
+  private loadedGlbUrls = new Set<string>();
+  private loadedGlbCount = 0;
+  private pendingGlbUrls = new Set<string>();
+  private boundsValid = false;
+  private loadersReady = false;
+  private lastQueuedUrls: string[] = [];
+  private onAssetsUpdated: (() => void) | null = null;
+  private disposed = false;
 
   constructor() {
     this.scene = new Scene();
@@ -230,27 +380,74 @@ export class TacticalRigScene {
     this.rigRoot = new Group();
     this.rigRoot.name = "tactical_rig_root";
 
+    for (const zone of ALL_RIG_ZONES) {
+      const zg = new Group();
+      zg.name = `rig_zone_${zone}`;
+      this.zoneGroups.set(zone, zg);
+      this.rigRoot.add(zg);
+    }
+
     this.setupLightingAndStudio();
     this.scene.add(this.studioGroup);
     this.scene.add(this.rigRoot);
   }
 
+  public setOnAssetsUpdated(cb: (() => void) | null): void {
+    this.onAssetsUpdated = cb;
+  }
+
+  public markLoadersReady(): void {
+    if (this.loadersReady) return;
+    this.loadersReady = true;
+    if (this.lastQueuedUrls.length > 0) {
+      this.triggerGlbLoads(this.lastQueuedUrls);
+    }
+  }
+
+  public getZoneGroup(zone: RigZone): Group | undefined {
+    return this.zoneGroups.get(zone);
+  }
+
   private setupLightingAndStudio(): void {
-    const hemi = new HemisphereLight("#dbeafe", "#0f172a", 1.15);
-    const ambient = new AmbientLight("#cbd5e1", 0.55);
+    this.hemiLight = new HemisphereLight("#dbeafe", "#0f172a", 1.15);
+    this.ambientLight = new AmbientLight("#cbd5e1", 0.55);
 
-    const keyLight = new DirectionalLight("#ffffff", 2.05);
-    keyLight.position.set(1.8, 2.6, 2.2);
+    this.keyLight = new DirectionalLight("#ffffff", 2.05);
+    this.keyLight.position.set(1.8, 2.6, 2.2);
 
-    const rimLight = new DirectionalLight("#93c5fd", 1.1);
-    rimLight.position.set(-1.9, 1.8, -2.0);
+    this.rimLight = new DirectionalLight("#93c5fd", 1.1);
+    this.rimLight.position.set(-1.9, 1.8, -2.0);
 
-    const backFill = new DirectionalLight("#e2e8f0", 0.85);
-    backFill.position.set(0.0, 0.9, -2.4);
+    this.backFillLight = new DirectionalLight("#e2e8f0", 0.85);
+    this.backFillLight.position.set(0.0, 0.9, -2.4);
 
-    this.studioGroup.add(hemi, ambient, keyLight, rimLight, backFill);
+    // Aimable White-Phosphor IR illuminator SpotLight (active when NIR Audit is ON)
+    this.irSpotTarget = new Object3D();
+    this.irSpotTarget.name = "ir_illuminator_target";
+    this.irSpotTarget.position.set(0, 0.34, 0);
 
-    // Subtle tactical range-finder floor grid + datum ring
+    this.irSpotLight = new SpotLight(
+      "#bae6fd",
+      0.0,
+      5.5,
+      Math.PI / 5,
+      0.48,
+      1.0
+    );
+    this.irSpotLight.name = "ir_illuminator_spotlight";
+    this.irSpotLight.target = this.irSpotTarget;
+    this.updateIrSpotlightPosition();
+
+    this.studioGroup.add(
+      this.hemiLight,
+      this.ambientLight,
+      this.keyLight,
+      this.rimLight,
+      this.backFillLight,
+      this.irSpotLight,
+      this.irSpotTarget
+    );
+
     const grid = new GridHelper(2.4, 24, "#1e3a5f", "#0f1e36");
     grid.position.y = 0;
     this.studioGroup.add(grid);
@@ -271,13 +468,133 @@ export class TacticalRigScene {
     this.studioGroup.add(datumRing);
   }
 
+  private updateIrSpotlightPosition(): void {
+    const az = (this.irAzimuthDeg * Math.PI) / 180;
+    const el = (this.irElevationDeg * Math.PI) / 180;
+    const radius = 1.65;
+    const cosEl = Math.cos(el);
+    const tx = this.irSpotTarget.position.x;
+    const ty = this.irSpotTarget.position.y;
+    const tz = this.irSpotTarget.position.z;
+    this.irSpotLight.position.set(
+      tx + Math.sin(az) * cosEl * radius,
+      ty + Math.sin(el) * radius,
+      tz + Math.cos(az) * cosEl * radius
+    );
+  }
+
+  public setIrSpotlightAngles(azimuthDeg: number, elevationDeg?: number): void {
+    this.irAzimuthDeg = azimuthDeg;
+    if (typeof elevationDeg === "number") {
+      this.irElevationDeg = Math.max(-25, Math.min(75, elevationDeg));
+    }
+    this.updateIrSpotlightPosition();
+  }
+
+  public getIrSpotlightAngles(): { azimuthDeg: number; elevationDeg: number } {
+    return {
+      azimuthDeg: this.irAzimuthDeg,
+      elevationDeg: this.irElevationDeg,
+    };
+  }
+
   public setNirAuditMode(enabled: boolean): void {
     this.materials.setNirAuditMode(enabled);
     this.scene.background = new Color(enabled ? "#040912" : "#080e1a");
+    this.irSpotLight.intensity = enabled ? 7.5 : 0.0;
+    this.hemiLight.intensity = enabled ? 0.35 : 1.15;
+    this.ambientLight.intensity = enabled ? 0.16 : 0.55;
+    this.keyLight.intensity = enabled ? 0.42 : 2.05;
+    this.rimLight.intensity = enabled ? 0.55 : 1.1;
+    this.backFillLight.intensity = enabled ? 0.25 : 0.85;
+  }
+
+  public setVisibleZones(zones: ZoneVisibilityMap): void {
+    this.visibleZones = { ...zones };
+    this.applyZoneVisibility();
+  }
+
+  private applyZoneVisibility(): void {
+    for (const entry of this.nodeVisualEntries) {
+      entry.visualGroup.visible = this.visibleZones[entry.rigZone];
+    }
+    for (const link of this.portLinkEntries) {
+      link.mesh.visible =
+        this.visibleZones[link.fromZone] && this.visibleZones[link.toZone];
+    }
+    for (const zone of ALL_RIG_ZONES) {
+      const zg = this.zoneGroups.get(zone);
+      if (!zg) continue;
+      const hasVisibleDescendant = this.nodeVisualEntries.some(
+        (entry) =>
+          this.visibleZones[entry.rigZone] &&
+          this.isOwnedByZoneGroup(entry.visualGroup, zg)
+      );
+      zg.visible = this.visibleZones[zone] || hasVisibleDescendant;
+    }
+  }
+
+  private isOwnedByZoneGroup(obj: Object3D, zoneGroup: Group): boolean {
+    let curr: Object3D | null = obj;
+    while (curr) {
+      if (curr === zoneGroup) return true;
+      curr = curr.parent;
+    }
+    return false;
   }
 
   public setTime(seconds: number): void {
     this.materials.setTime(seconds);
+  }
+
+  public getReadinessMetrics(): RigReadinessMetrics {
+    return {
+      loadedGlbCount: this.loadedGlbCount,
+      loadedGlbUrls: Array.from(this.loadedGlbUrls).sort(),
+      pendingGlbCount: this.pendingGlbUrls.size,
+      boundsValid: this.boundsValid,
+      visibleZones: { ...this.visibleZones },
+    };
+  }
+
+  public preloadBuildGlbs(build: BuildTreeV5, catalog: CatalogV5 | null): void {
+    const itemBySku = new Map<string, CatalogItemV5>();
+    for (const item of catalog?.items ?? []) {
+      itemBySku.set(item.sku_id, item);
+    }
+    const rawFlat: FlatBuildEntry[] = [];
+    flattenBuildNodes(build.nodes, null, rawFlat);
+
+    const urlsToFetch: string[] = [];
+    for (const entry of rawFlat) {
+      const item = itemBySku.get(entry.node.sku_id) ?? null;
+      const url = resolveGlbPath(item, entry.node.sku_id);
+      if (url && !this.pendingGlbUrls.has(url)) {
+        urlsToFetch.push(url);
+      }
+    }
+    if (urlsToFetch.length === 0) return;
+
+    this.triggerGlbLoads(urlsToFetch);
+  }
+
+  private triggerGlbLoads(urls: string[]): void {
+    const unique = Array.from(new Set(urls));
+    let added = false;
+    for (const url of unique) {
+      if (this.pendingGlbUrls.has(url)) continue;
+      this.pendingGlbUrls.add(url);
+      added = true;
+      void loadGlbTemplate(url).then(() => {
+        this.pendingGlbUrls.delete(url);
+        if (!this.disposed) {
+          this.onAssetsUpdated?.();
+        }
+      });
+    }
+    if (added && unique.length === 0) {
+      this.onAssetsUpdated?.();
+    }
   }
 
   public rebuild(
@@ -286,18 +603,35 @@ export class TacticalRigScene {
     evaluation: BuildEvaluationV5 | null,
     options: RigSceneOptions
   ): void {
+    if (options.visibleZones) {
+      this.visibleZones = { ...options.visibleZones };
+    }
     this.setNirAuditMode(options.nirAuditMode);
 
-    // Clear previous rig geometry cleanly
-    while (this.rigRoot.children.length > 0) {
-      const child = this.rigRoot.children[0];
-      this.rigRoot.remove(child);
-      if (child instanceof Group) {
+    // Clear previous rig geometry inside each zone group cleanly
+    for (const zg of this.zoneGroups.values()) {
+      while (zg.children.length > 0) {
+        const child = zg.children[0];
+        zg.remove(child);
         disposeObjectSubtree(child);
       }
     }
+    // Remove any non-zone-group helpers (e.g. port_links_group) on rigRoot
+    for (let i = this.rigRoot.children.length - 1; i >= 0; i--) {
+      const child = this.rigRoot.children[i];
+      if (!child.name.startsWith("rig_zone_")) {
+        this.rigRoot.remove(child);
+        disposeObjectSubtree(child);
+      }
+    }
+
     this.pickables = [];
     this.palsCells = [];
+    this.placedById = new Map();
+    this.nodeVisualEntries = [];
+    this.portLinkEntries = [];
+    this.loadedGlbUrls = new Set();
+    this.loadedGlbCount = 0;
 
     const itemBySku = new Map<string, CatalogItemV5>();
     for (const item of catalog?.items ?? []) {
@@ -352,13 +686,15 @@ export class TacticalRigScene {
       }
     }
 
-    const placedById = new Map<string, PlacedNodeRecord>();
+    const urlsNeeded: string[] = [];
 
     for (const entry of flat) {
       const node = entry.node;
       const item = itemBySku.get(node.sku_id) ?? null;
       const evalNode = evalById.get(node.instance_id) ?? null;
       const isRoot = entry.parentId === null;
+      const rigZone: RigZone = item?.rig_zone ?? node.rig_zone;
+      const colorway: Colorway = node.colorway ?? buildColorway;
 
       // Determine NIR audit status strictly from engine evaluation + item metadata
       let nirAuditClass: NirAuditClass = "compliant";
@@ -370,7 +706,7 @@ export class TacticalRigScene {
           : "requires_wrap_exposed";
       }
 
-      // Determine diagnostic collision mode strictly from engine evaluation
+      // Initial diagnostic mode from engine evaluation (OBB geometric pass may escalate)
       const suasKind = classifySuasFitment(evalNode?.suas_fitment);
       let diagnosticMode: DiagnosticTintMode = "normal";
       if ((evalNode && !evalNode.valid) || suasKind === "exceeds_envelope") {
@@ -384,47 +720,161 @@ export class TacticalRigScene {
       }
 
       const selected = node.instance_id === options.selectedInstanceId;
-      const internalBayZone = item?.mount_zones.find(
-        (z) => z.interface === "internal_bay"
-      );
+      const nirReflectance = item?.default_nir_reflectance ?? 0.5;
 
-      const asset = buildArticulatedGearAsset(
-        {
-          materials: this.materials,
-          instanceId: node.instance_id,
-          skuId: node.sku_id,
-          category: item?.category ?? "pouch",
-          rigZone: item?.rig_zone ?? node.rig_zone,
-          colorway: node.colorway ?? buildColorway,
-          nirAuditClass,
-          nirReflectance: item?.default_nir_reflectance ?? 0.5,
-          diagnosticMode,
-          selected,
-          palsCols: item?.pals_footprint?.cols,
-          palsRows: item?.pals_footprint?.rows,
-          isNirWrap: item?.is_nir_wrap,
-          payloadClass: item?.suas_specs?.payload_class,
-          foldedDimsMm: item?.suas_specs?.folded_dims_mm ?? undefined,
-          externalDimsMm: item?.suas_specs?.external_dims_mm ?? undefined,
-          internalBayMm:
-            internalBayZone?.internal_bay_mm ??
-            item?.suas_specs?.internal_bay_mm ??
-            undefined,
-          portIds: item?.port_anchors.map((p) => p.port_id),
-        },
-        isRoot
-      );
+      const glbUrl = resolveGlbPath(item, node.sku_id);
+      const glbScene = glbUrl ? cloneCachedGlb(glbUrl) : null;
+      if (glbUrl && !glbScene) {
+        urlsNeeded.push(glbUrl);
+      }
 
-      // Register pickable meshes
-      asset.root.traverse((obj) => {
-        if (obj instanceof Mesh && obj.userData?.pickKind === "instance") {
-          this.pickables.push(obj);
+      let rootGroup: Group;
+      let visualGroup: Group;
+      let empties: Map<string, Object3D>;
+      let gearMeshes: Mesh[] = [];
+      let localGearBox = new Box3();
+      let boundingSize: [number, number, number];
+      let isGlbBacked = false;
+      const mountAnchorOffset = new Vector3(0, 0, 0);
+
+      if (glbScene && glbUrl) {
+        isGlbBacked = true;
+        this.loadedGlbUrls.add(glbUrl);
+        this.loadedGlbCount += 1;
+
+        rootGroup = new Group();
+        rootGroup.name = `asset_${node.instance_id}`;
+        visualGroup = new Group();
+        visualGroup.name = `visuals_${node.instance_id}`;
+        rootGroup.add(visualGroup);
+
+        // Move glTF children under visualGroup while indexing empties cleanly
+        visualGroup.add(glbScene);
+        empties = new Map<string, Object3D>();
+
+        glbScene.traverse((obj) => {
+          if (obj instanceof Mesh) {
+            const rawSlot =
+              (obj.userData.materialSlot as string | undefined) ??
+              (Array.isArray(obj.material)
+                ? obj.material[0]?.name
+                : obj.material?.name) ??
+              "";
+            const slot = assertAllowedMaterialSlot(rawSlot);
+            obj.material = this.materials.getSlotMaterial({
+              slot,
+              colorway,
+              nirAuditClass,
+              nirReflectance,
+              diagnosticMode,
+              selected,
+            });
+            obj.userData = {
+              ...obj.userData,
+              instanceId: node.instance_id,
+              skuId: node.sku_id,
+              materialSlot: slot,
+              pickKind: "instance",
+              isSharedGlbGeometry: true,
+            };
+            gearMeshes.push(obj);
+            this.pickables.push(obj);
+          } else if (
+            obj.name.startsWith("zone_") ||
+            obj.name.startsWith("sock_") ||
+            obj.name.startsWith("port_")
+          ) {
+            normalizeEmptyOutwardOrientation(obj.name, obj);
+            empties.set(obj.name, obj);
+          }
+        });
+
+        // Compute true local bounding box from the loaded glTF meshes
+        rootGroup.updateMatrixWorld(true);
+        for (const m of gearMeshes) {
+          localGearBox.expandByObject(m);
         }
-      });
+        const sz = localGearBox.getSize(new Vector3());
+        boundingSize = [
+          Math.max(0.02, sz.x),
+          Math.max(0.02, sz.y),
+          Math.max(0.02, sz.z),
+        ];
 
-      // Attach to parent empty or rigRoot
+        // Ensure canonical zone_mount exists
+        const zm = empties.get("zone_mount");
+        if (zm) {
+          mountAnchorOffset.copy(zm.position);
+        } else {
+          const fallbackMount = new Group();
+          fallbackMount.name = "zone_mount";
+          rootGroup.add(fallbackMount);
+          empties.set("zone_mount", fallbackMount);
+        }
+
+        // If catalog mount_zones expects `zone_placard_front` and the glTF only
+        // includes `zone_mount`/`sock_mag_*`/`port_*`, synthesize it at the
+        // front face of the measured GLB mesh bounds.
+        if (
+          item?.mount_zones.some((z) => z.zone_empty === "zone_placard_front") &&
+          !empties.has("zone_placard_front")
+        ) {
+          const placardFront = new Group();
+          placardFront.name = "zone_placard_front";
+          placardFront.position.set(0, 0, localGearBox.max.z + 0.008);
+          glbScene.add(placardFront);
+          empties.set("zone_placard_front", placardFront);
+        }
+      } else {
+        const internalBayZone = item?.mount_zones.find(
+          (z) => z.interface === "internal_bay"
+        );
+        const asset = buildArticulatedGearAsset(
+          {
+            materials: this.materials,
+            instanceId: node.instance_id,
+            skuId: node.sku_id,
+            category: item?.category ?? "pouch",
+            rigZone,
+            colorway,
+            nirAuditClass,
+            nirReflectance,
+            diagnosticMode,
+            selected,
+            palsCols: item?.pals_footprint?.cols,
+            palsRows: item?.pals_footprint?.rows,
+            isNirWrap: item?.is_nir_wrap,
+            payloadClass: item?.suas_specs?.payload_class,
+            foldedDimsMm: item?.suas_specs?.folded_dims_mm ?? undefined,
+            externalDimsMm: item?.suas_specs?.external_dims_mm ?? undefined,
+            internalBayMm:
+              internalBayZone?.internal_bay_mm ??
+              item?.suas_specs?.internal_bay_mm ??
+              undefined,
+            portIds: item?.port_anchors.map((p) => p.port_id),
+          },
+          isRoot
+        );
+
+        rootGroup = new Group();
+        rootGroup.name = `asset_${node.instance_id}`;
+        visualGroup = asset.root;
+        rootGroup.add(visualGroup);
+        empties = asset.empties;
+        boundingSize = asset.boundingSize;
+
+        visualGroup.traverse((obj) => {
+          if (obj instanceof Mesh && obj.userData?.pickKind === "instance") {
+            gearMeshes.push(obj);
+            this.pickables.push(obj);
+            localGearBox.expandByObject(obj);
+          }
+        });
+      }
+
+      // Attach to parent empty or rigZone root group
       const parentRec = entry.parentId
-        ? placedById.get(entry.parentId) ?? null
+        ? this.placedById.get(entry.parentId) ?? null
         : null;
 
       if (parentRec) {
@@ -436,12 +886,12 @@ export class TacticalRigScene {
           parentRec.empties.get("zone_mount") ??
           parentRec.rootGroup;
 
-        targetEmpty.add(asset.root);
+        targetEmpty.add(rootGroup);
 
         if (node.override_transform) {
           const [tx, ty, tz, qx, qy, qz, qw] = node.override_transform;
-          asset.root.position.set(tx, ty, tz);
-          asset.root.quaternion.set(qx, qy, qz, qw);
+          rootGroup.position.set(tx, ty, tz);
+          rootGroup.quaternion.set(qx, qy, qz, qw);
         } else if (node.grid_anchor && parentRec.item) {
           const parentZone = parentRec.item.mount_zones.find(
             (z) => z.zone_empty === targetEmptyName
@@ -457,71 +907,265 @@ export class TacticalRigScene {
               spanCols,
               spanRows
             );
-            asset.root.position.set(lx, ly, 0.002);
+            const lz = isGlbBacked ? 0.01 : 0.002;
+            rootGroup.position.set(
+              lx - mountAnchorOffset.x,
+              ly - mountAnchorOffset.y,
+              lz - mountAnchorOffset.z
+            );
+          } else {
+            rootGroup.position.set(
+              -mountAnchorOffset.x,
+              -mountAnchorOffset.y,
+              -mountAnchorOffset.z
+            );
           }
-        } else if (targetEmptyName === "sock_internal_bay") {
-          asset.root.position.set(0, 0, 0);
-        } else if (item?.is_nir_wrap) {
-          asset.root.position.set(0, 0, 0);
+        } else if (targetEmptyName === "sock_internal_bay" || item?.is_nir_wrap) {
+          rootGroup.position.set(0, 0, 0);
+        } else {
+          rootGroup.position.set(
+            -mountAnchorOffset.x,
+            -mountAnchorOffset.y,
+            -mountAnchorOffset.z
+          );
         }
       } else {
-        this.rigRoot.add(asset.root);
+        const zoneGroup =
+          this.zoneGroups.get(rigZone) ??
+          this.zoneGroups.get("plate_carrier") ??
+          this.rigRoot;
+        zoneGroup.add(rootGroup);
         if (node.override_transform) {
           const [tx, ty, tz, qx, qy, qz, qw] = node.override_transform;
-          asset.root.position.set(tx, ty, tz);
-          asset.root.quaternion.set(qx, qy, qz, qw);
+          rootGroup.position.set(tx, ty, tz);
+          rootGroup.quaternion.set(qx, qy, qz, qw);
+        } else if (isGlbBacked) {
+          // Lift GLB root platforms from origin to studio rig datum height
+          rootGroup.position.set(0, 0.34, 0);
         }
       }
 
-      // Diagnostic 10mm Amber Tolerance Shell / Red Hard-Block Shell
-      if (diagnosticMode !== "normal") {
-        const [bw, bh, bd] = asset.boundingSize;
-        const margin = diagnosticMode === "amber_tolerance" ? 0.02 : 0.012; // 10mm per side for amber tolerance
+      // Mount interactive PALS cells, zone handles, InternalBay wireframes, and port markers
+      if (item) {
+        this.attachZonesAndInteractiveCells(
+          node,
+          item,
+          empties,
+          occupiedPalsByZone,
+          collidingPalsByZone,
+          flat,
+          evalById,
+          options,
+          isGlbBacked
+        );
+      }
+
+      this.nodeVisualEntries.push({
+        instanceId: node.instance_id,
+        rigZone,
+        visualGroup,
+      });
+
+      this.placedById.set(node.instance_id, {
+        node,
+        parentId: entry.parentId,
+        rigZone,
+        item,
+        evalNode,
+        rootGroup,
+        visualGroup,
+        gearMeshes,
+        empties,
+        localGearBox,
+        boundingSize,
+        isRoot,
+        isGlbBacked,
+        colorway,
+        nirAuditClass,
+        nirReflectance,
+        diagnosticMode,
+        selected,
+      });
+    }
+
+    // Update world matrices before computing OBBs, collisions, PortLinks, and bounds
+    this.rigRoot.updateMatrixWorld(true);
+    this.resolveObbCollisionsAndDecorations();
+    this.buildPortLinkArcs(build, evaluation, this.placedById);
+    this.applyZoneVisibility();
+    this.refreshPalsHoverColors();
+
+    // Update overall rig bounding geometry telemetry
+    const rigBox = new Box3();
+    for (const rec of this.placedById.values()) {
+      for (const m of rec.gearMeshes) {
+        rigBox.expandByObject(m);
+      }
+    }
+    if (!rigBox.isEmpty()) {
+      const s = rigBox.getSize(new Vector3());
+      this.boundsValid = s.x > 0.01 && s.y > 0.01 && s.z > 0.01;
+      const center = rigBox.getCenter(new Vector3());
+      this.irSpotTarget.position.copy(center);
+      this.updateIrSpotlightPosition();
+    } else {
+      this.boundsValid = false;
+    }
+
+    this.lastQueuedUrls = urlsNeeded;
+    if (this.loadersReady && urlsNeeded.length > 0) {
+      this.triggerGlbLoads(urlsNeeded);
+    }
+  }
+
+  private resolveObbCollisionsAndDecorations(): void {
+    const records = Array.from(this.placedById.values());
+
+    // 1. Build world Box3 and SAT OBB for each node from its actual gear meshes
+    for (const rec of records) {
+      const { obb, worldBox } = buildObbFromLocalBox(
+        rec.localGearBox,
+        rec.visualGroup.matrixWorld
+      );
+      rec.obb = obb;
+      rec.worldBox = worldBox;
+    }
+
+    // 2. Pairwise OBB / Box3 collision detection across non-ancestor pairs
+    for (let i = 0; i < records.length; i++) {
+      const a = records[i];
+      if (!a.obb || !a.worldBox || a.worldBox.isEmpty()) continue;
+
+      for (let j = i + 1; j < records.length; j++) {
+        const b = records[j];
+        if (!b.obb || !b.worldBox || b.worldBox.isEmpty()) continue;
+
+        if (
+          isDescendantOrSelf(a.node.instance_id, b.node.instance_id, this.placedById) ||
+          isDescendantOrSelf(b.node.instance_id, a.node.instance_id, this.placedById)
+        ) {
+          continue;
+        }
+
+        // Skip pairs on the same parent & same PALS zone if core-engine already
+        // cleared them with zero colliding cells and no override.
+        const sameZone =
+          a.parentId === b.parentId &&
+          a.node.target_zone_empty &&
+          a.node.target_zone_empty === b.node.target_zone_empty;
+        const aPalsCleared =
+          Boolean(a.evalNode?.pals_check?.valid) &&
+          !a.evalNode?.pals_check?.override_used &&
+          !a.node.override_transform;
+        const bPalsCleared =
+          Boolean(b.evalNode?.pals_check?.valid) &&
+          !b.evalNode?.pals_check?.override_used &&
+          !b.node.override_transform;
+        if (sameZone && aPalsCleared && bPalsCleared) {
+          continue;
+        }
+
+        // Skip non-overridden front PALS vs sock_placard sibling pairs on the same carrier
+        if (
+          a.parentId === b.parentId &&
+          !a.evalNode?.pals_check?.override_used &&
+          !b.evalNode?.pals_check?.override_used &&
+          !a.node.override_transform &&
+          !b.node.override_transform &&
+          ((a.node.target_zone_empty === "zone_front" &&
+            b.node.target_zone_empty === "sock_placard") ||
+            (a.node.target_zone_empty === "sock_placard" &&
+              b.node.target_zone_empty === "zone_front"))
+        ) {
+          continue;
+        }
+
+        if (!a.worldBox.intersectsBox(b.worldBox)) continue;
+        const overlap = testObbOverlap(a.obb, b.obb);
+        if (!overlap.intersects || overlap.penetrationDepthM <= 0.002) continue;
+
+        const eitherRigid =
+          a.item?.material_rigidity === "rigid" ||
+          b.item?.material_rigidity === "rigid";
+        const escalated: DiagnosticTintMode = eitherRigid
+          ? "red_block"
+          : "amber_tolerance";
+
+        if (escalated === "red_block") {
+          a.diagnosticMode = "red_block";
+          b.diagnosticMode = "red_block";
+        } else {
+          if (a.diagnosticMode === "normal") a.diagnosticMode = "amber_tolerance";
+          if (b.diagnosticMode === "normal") b.diagnosticMode = "amber_tolerance";
+        }
+      }
+    }
+
+    // 3. Re-bind slot material if OBB escalated diagnostic mode, and add
+    //    diagnostic 10mm amber / red shell + selection ring + coverage overhang
+    for (const rec of records) {
+      for (const mesh of rec.gearMeshes) {
+        const slot = assertAllowedMaterialSlot(
+          String(mesh.userData.materialSlot ?? "fabric_main")
+        );
+        mesh.material = this.materials.getSlotMaterial({
+          slot,
+          colorway: rec.colorway,
+          nirAuditClass: rec.nirAuditClass,
+          nirReflectance: rec.nirReflectance,
+          diagnosticMode: rec.diagnosticMode,
+          selected: rec.selected,
+        });
+      }
+
+      const center = rec.localGearBox.isEmpty()
+        ? new Vector3(
+            0,
+            rec.isRoot ? 0.34 : 0,
+            rec.isRoot ? 0 : rec.boundingSize[2] * 0.5
+          )
+        : rec.localGearBox.getCenter(new Vector3());
+
+      if (rec.diagnosticMode !== "normal") {
+        const [bw, bh, bd] = rec.boundingSize;
+        const margin = rec.diagnosticMode === "amber_tolerance" ? 0.02 : 0.012; // 10 mm per side for soft-goods amber tolerance
         const diagHex =
-          diagnosticMode === "amber_tolerance"
+          rec.diagnosticMode === "amber_tolerance"
             ? DIAGNOSTIC_COLORS.amberToleranceHex
             : DIAGNOSTIC_COLORS.redBlockHex;
         const shellGeo = new BoxGeometry(bw + margin, bh + margin, bd + margin);
-        const shellCenterZ = isRoot ? 0 : bd * 0.5;
-        const shellCenterY = isRoot ? 0.34 : 0;
 
         const wire = new LineSegments(
           new EdgesGeometry(shellGeo),
           new LineBasicMaterial({ color: diagHex })
         );
-        wire.position.set(0, shellCenterY, shellCenterZ);
-        asset.root.add(wire);
+        wire.position.copy(center);
+        rec.visualGroup.add(wire);
 
         const glowMat = this.materials.createUtilityMaterial({
           hex: diagHex,
           transparent: true,
-          opacity: diagnosticMode === "amber_tolerance" ? 0.14 : 0.22,
+          opacity: rec.diagnosticMode === "amber_tolerance" ? 0.14 : 0.22,
           emissiveHex: diagHex,
           emissiveStrength: 0.35,
           doubleSide: true,
         });
         const shellMesh = new Mesh(shellGeo, glowMat);
-        shellMesh.position.set(0, shellCenterY, shellCenterZ);
+        shellMesh.position.copy(center);
         shellMesh.raycast = () => {};
-        asset.root.add(shellMesh);
+        rec.visualGroup.add(shellMesh);
       }
 
-      // Selection ring
-      if (selected) {
-        const ring = createSelectionRing(this.materials, asset.boundingSize);
-        ring.position.set(
-          0,
-          isRoot ? 0.34 : 0,
-          isRoot ? 0 : asset.boundingSize[2] * 0.5
-        );
+      if (rec.selected) {
+        const ring = createSelectionRing(this.materials, rec.boundingSize);
+        ring.position.copy(center);
         ring.raycast = () => {};
-        asset.root.add(ring);
+        rec.visualGroup.add(ring);
       }
 
-      // Material coverage overhang indicator if wider/taller than attachment footprint
-      if (item?.material_coverage && item.pals_footprint) {
-        const cov = item.material_coverage;
-        const fp = item.pals_footprint;
+      if (rec.item?.material_coverage && rec.item.pals_footprint) {
+        const cov = rec.item.material_coverage;
+        const fp = rec.item.pals_footprint;
         if (cov.cols > fp.cols || cov.rows > fp.rows) {
           const covW = cov.cols * PALS_CELL_PITCH_M * 0.96;
           const covH = cov.rows * PALS_CELL_PITCH_M * 0.96;
@@ -540,70 +1184,41 @@ export class TacticalRigScene {
           const covPlane = new Mesh(new PlaneGeometry(covW, covH), covMat);
           covPlane.position.set(offX, offY, 0.001);
           covPlane.raycast = () => {};
-          asset.root.add(covPlane);
+          rec.visualGroup.add(covPlane);
         }
       }
-
-      // Mount interactive PALS cells, zone handles, InternalBay wireframes, and port markers
-      if (item) {
-        this.attachZonesAndInteractiveCells(
-          node,
-          item,
-          asset.empties,
-          occupiedPalsByZone,
-          collidingPalsByZone,
-          flat,
-          evalById,
-          options
-        );
-      }
-
-      placedById.set(node.instance_id, {
-        node,
-        parentId: entry.parentId,
-        item,
-        evalNode,
-        rootGroup: asset.root,
-        empties: asset.empties,
-        boundingSize: asset.boundingSize,
-      });
     }
-
-    // Ensure world matrices are updated before generating world-space PortLink curves
-    this.rigRoot.updateMatrixWorld(true);
-    this.buildPortLinkArcs(build, evaluation, placedById);
-    this.refreshPalsHoverColors();
   }
 
   private attachZonesAndInteractiveCells(
     node: BuildNode,
     item: CatalogItemV5,
-    empties: Map<string, Group>,
+    empties: Map<string, Object3D>,
     occupiedPalsByZone: Map<string, Set<string>>,
     collidingPalsByZone: Map<string, Set<string>>,
     flat: FlatBuildEntry[],
     evalById: Map<string, NodeEvaluationV5>,
-    options: RigSceneOptions
+    options: RigSceneOptions,
+    isGlbBacked: boolean
   ): void {
-    const isZoneSelected =
-      options.selectedInstanceId === node.instance_id;
+    const isZoneSelected = options.selectedInstanceId === node.instance_id;
 
     for (const zone of item.mount_zones) {
-      const emptyGroup = empties.get(zone.zone_empty);
-      if (!emptyGroup) continue;
+      const emptyObj = empties.get(zone.zone_empty);
+      if (!emptyObj) continue;
 
       if (zone.pals_cols > 0 && zone.pals_rows > 0) {
         this.buildPalsGridCells(
           node.instance_id,
           zone,
-          emptyGroup,
+          emptyObj,
           occupiedPalsByZone.get(`${node.instance_id}::${zone.zone_empty}`),
           collidingPalsByZone.get(`${node.instance_id}::${zone.zone_empty}`),
           isZoneSelected && options.selectedZoneEmpty === zone.zone_empty,
-          options.pendingSku !== null
+          options.pendingSku !== null,
+          isGlbBacked ? 0.012 : 0.005
         );
       } else if (zone.interface === "internal_bay" && zone.internal_bay_mm) {
-        // sUAS InternalBay wireframe envelope
         const [bw, bh, bd] = dimsToMeters(zone.internal_bay_mm);
         const childEntry = flat.find(
           (f) =>
@@ -629,9 +1244,8 @@ export class TacticalRigScene {
           new LineBasicMaterial({ color: bayColor })
         );
         bayWire.name = `internal_bay_wire_${node.instance_id}_${zone.zone_empty}`;
-        emptyGroup.add(bayWire);
+        emptyObj.add(bayWire);
 
-        // Clickable bay handle
         const handleMat = this.materials.createUtilityMaterial({
           hex: bayColor,
           transparent: true,
@@ -648,10 +1262,9 @@ export class TacticalRigScene {
           parentInstanceId: node.instance_id,
           zoneEmpty: zone.zone_empty,
         };
-        emptyGroup.add(bayHandle);
+        emptyObj.add(bayHandle);
         this.pickables.push(bayHandle);
       } else {
-        // Socket / zipper / wrap zone beacon
         const active =
           isZoneSelected && options.selectedZoneEmpty === zone.zone_empty;
         const beaconHex = active ? "#5eead4" : "#38bdf8";
@@ -664,14 +1277,14 @@ export class TacticalRigScene {
           doubleSide: true,
         });
         const beacon = new Mesh(new RingGeometry(0.011, 0.016, 16), beaconMat);
-        beacon.position.set(0, 0, 0.008);
+        beacon.position.set(0, 0, isGlbBacked ? 0.014 : 0.008);
         beacon.name = `zone_beacon_${node.instance_id}_${zone.zone_empty}`;
         beacon.userData = {
           pickKind: "zone",
           parentInstanceId: node.instance_id,
           zoneEmpty: zone.zone_empty,
         };
-        emptyGroup.add(beacon);
+        emptyObj.add(beacon);
         this.pickables.push(beacon);
       }
     }
@@ -700,11 +1313,12 @@ export class TacticalRigScene {
   private buildPalsGridCells(
     parentInstanceId: string,
     zone: MountZoneDef,
-    emptyGroup: Group,
+    emptyObj: Object3D,
     occupiedSet: Set<string> | undefined,
     collidingSet: Set<string> | undefined,
     isSelectedZone: boolean,
-    hasPendingSku: boolean
+    hasPendingSku: boolean,
+    zSurfaceOffset: number
   ): void {
     const blockedSet = new Set(zone.blocked_cells.map(([c, r]) => `${c},${r}`));
     const cellSize = PALS_CELL_PITCH_M * 0.86;
@@ -724,21 +1338,23 @@ export class TacticalRigScene {
           zone.pals_rows
         );
 
-        const baseHex = colliding || blocked
-          ? DIAGNOSTIC_COLORS.redBlockHex
-          : occupied
-            ? "#64748b"
-            : isSelectedZone || hasPendingSku
-              ? DIAGNOSTIC_COLORS.accentCyanHex
-              : "#38bdf8";
+        const baseHex =
+          colliding || blocked
+            ? DIAGNOSTIC_COLORS.redBlockHex
+            : occupied
+              ? "#64748b"
+              : isSelectedZone || hasPendingSku
+                ? DIAGNOSTIC_COLORS.accentCyanHex
+                : "#38bdf8";
 
-        const baseOpacity = colliding || blocked
-          ? 0.34
-          : isSelectedZone && hasPendingSku
-            ? 0.24
-            : hasPendingSku
-              ? 0.14
-              : 0.05;
+        const baseOpacity =
+          colliding || blocked
+            ? 0.34
+            : isSelectedZone && hasPendingSku
+              ? 0.24
+              : hasPendingSku
+                ? 0.14
+                : 0.05;
 
         const baseEmissive = isSelectedZone && hasPendingSku ? 0.25 : 0.06;
         const { material: mat, setAppearance } =
@@ -749,7 +1365,7 @@ export class TacticalRigScene {
           );
 
         const cellMesh = new Mesh(cellGeo, mat);
-        cellMesh.position.set(lx, ly, 0.005);
+        cellMesh.position.set(lx, ly, zSurfaceOffset);
         cellMesh.name = `pals_${parentInstanceId}_${zone.zone_empty}_${c}_${r}`;
         cellMesh.userData = {
           pickKind: "pals_cell",
@@ -768,7 +1384,7 @@ export class TacticalRigScene {
           })
         );
         cellMesh.add(cellWire);
-        emptyGroup.add(cellMesh);
+        emptyObj.add(cellMesh);
 
         this.pickables.push(cellMesh);
         this.palsCells.push({
@@ -865,6 +1481,11 @@ export class TacticalRigScene {
       tube.name = `port_link_arc_${idx}`;
       tube.raycast = () => {};
       linksGroup.add(tube);
+      this.portLinkEntries.push({
+        fromZone: fromRec.rigZone,
+        toZone: toRec.rigZone,
+        mesh: tube,
+      });
     });
 
     this.rigRoot.add(linksGroup);
@@ -958,7 +1579,8 @@ export class TacticalRigScene {
   ): PickTarget | null {
     this.ndc.set(ndcX, ndcY);
     this.raycaster.setFromCamera(this.ndc, camera);
-    const hits = this.raycaster.intersectObjects(this.pickables, false);
+    const visiblePickables = this.pickables.filter(isObjectEffectivelyVisible);
+    const hits = this.raycaster.intersectObjects(visiblePickables, false);
     if (hits.length === 0) return null;
 
     if (preferPalsCell) {
@@ -1014,10 +1636,21 @@ export class TacticalRigScene {
   }
 
   public dispose(): void {
-    while (this.rigRoot.children.length > 0) {
-      const child = this.rigRoot.children[0];
-      this.rigRoot.remove(child);
-      if (child instanceof Group) disposeObjectSubtree(child);
+    this.disposed = true;
+    this.onAssetsUpdated = null;
+    for (const zg of this.zoneGroups.values()) {
+      while (zg.children.length > 0) {
+        const child = zg.children[0];
+        zg.remove(child);
+        disposeObjectSubtree(child);
+      }
+    }
+    for (let i = this.rigRoot.children.length - 1; i >= 0; i--) {
+      const child = this.rigRoot.children[i];
+      if (!child.name.startsWith("rig_zone_")) {
+        this.rigRoot.remove(child);
+        disposeObjectSubtree(child);
+      }
     }
     disposeObjectSubtree(this.studioGroup);
     this.materials.dispose();

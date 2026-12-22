@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "build:wasm": "wasm-pack build ../crates/wasm-engine --target web --out-dir ../../frontend/src/engine --out-name engine",
-    "test:e2e": "node tests/placement.spec.mjs"
+    "test:e2e": "node tests/placement.spec.mjs && node --experimental-strip-types e2e/spec05-3d.spec.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

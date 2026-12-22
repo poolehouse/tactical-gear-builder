@@ -185,6 +185,7 @@ export function BomPanelV5({
             </span>
             {evaluation.direct_only_limited && (
               <span
+                data-testid="bom-direct-only-banner"
                 style={{
                   fontFamily: "var(--mono)",
                   fontSize: "0.7rem",
@@ -195,7 +196,7 @@ export function BomPanelV5({
                   color: "var(--amber)",
                 }}
               >
-                ⚠ direct_only_limited (&lt; 3 allowlisted sources on 1+ SKU)
+                ⚠ Direct-Only / Limited Distribution (&lt; 3 allowlisted sources on 1+ SKU)
               </span>
             )}
           </div>
@@ -591,7 +592,7 @@ export function BomPanelV5({
                             <Badge label="Stale" tone="amber" />
                           )}
                           {(line.direct_only_limited || quoteResp?.direct_only_limited) && (
-                            <Badge label="Direct-Only (<3)" tone="amber" />
+                            <Badge label="Direct-Only / Limited Distribution" tone="amber" />
                           )}
                         </div>
                       </td>
@@ -900,6 +901,12 @@ export function BomPanelV5({
           </div>
         </div>
       </div>
+
+      {/* Serialized BuildTreeV5 JSON (vendor_pin & graph persistence) */}
+      <details className="raw-json" data-testid="build-json-v5">
+        <summary>Serialized BuildTreeV5 JSON (vendor_pin &amp; graph)</summary>
+        <pre>{JSON.stringify(build, null, 2)}</pre>
+      </details>
 
       {/* Vendor Drawer */}
       {activeDrawerLine && (

@@ -238,6 +238,7 @@ export function VendorDrawer({
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
             {directOnlyLimited && (
               <span
+                data-testid="direct-only-badge"
                 style={{
                   fontFamily: "var(--mono)",
                   fontSize: "0.68rem",
@@ -248,7 +249,7 @@ export function VendorDrawer({
                   color: "var(--amber)",
                 }}
               >
-                direct_only_limited (&lt; 3 sources)
+                Direct-Only / Limited Distribution (&lt; 3 allowlisted sources)
               </span>
             )}
             {anyStale && (

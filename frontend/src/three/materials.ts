@@ -203,6 +203,25 @@ function slotDayColorHex(slot: AllowedMaterialSlot, palette: ColorwayPalette): s
   }
 }
 
+function slotEffectiveNirReflectance(
+  slot: AllowedMaterialSlot,
+  baseReflectance: number
+): number {
+  const clamped = Math.max(0.02, Math.min(1.0, baseReflectance));
+  switch (slot) {
+    case "fabric_main":
+      return clamped;
+    case "webbing":
+      return Math.min(1.0, clamped * 1.04);
+    case "velcro":
+      return Math.min(1.0, clamped * 0.92);
+    case "hardware_polymer":
+      return Math.min(1.0, Math.max(0.28, clamped * 1.12));
+    case "non_nir_electronics":
+      return 1.0;
+  }
+}
+
 export function createRigMaterialController(): RigMaterialController {
   const uNirAudit = uniform(0.0);
   const uTime = uniform(0.0);
@@ -212,9 +231,8 @@ export function createRigMaterialController(): RigMaterialController {
 
   const getSlotMaterial = (spec: NodeMaterialSpec): MeshStandardNodeMaterial => {
     const slot = assertAllowedMaterialSlot(spec.slot);
-    const reflectanceBucket = Math.round(
-      Math.max(0, Math.min(1, spec.nirReflectance)) * 100
-    );
+    const slotReflectance = slotEffectiveNirReflectance(slot, spec.nirReflectance);
+    const reflectanceBucket = Math.round(slotReflectance * 100);
     const key = `${slot}|${spec.colorway}|${spec.nirAuditClass}|${reflectanceBucket}|${spec.diagnosticMode}|${spec.selected ? 1 : 0}`;
     const existing = cache.get(key);
     if (existing) return existing;
@@ -227,6 +245,10 @@ export function createRigMaterialController(): RigMaterialController {
       roughness,
       metalness,
     });
+    const uSlotNirReflectance = uniform(slotReflectance);
+    mat.userData.managedByController = true;
+    mat.userData.materialSlot = slot;
+    mat.userData.uNirReflectance = uSlotNirReflectance;
 
     // --- 1. Untouched Daytime PBR Colorway Node -----------------------------
     const cPrimary = tslColor(new Color(baseHex));
@@ -287,9 +309,9 @@ export function createRigMaterialController(): RigMaterialController {
     }
 
     // --- 3. White-Phosphor P22/P45 NIR Diagnostic Audit Mode ----------------
-    // Simulates NVG white-phosphor luminance/contrast from item nir_status &
-    // default_nir_reflectance without mutating source colorway state.
-    const refVal = clamp(float(spec.nirReflectance), float(0.02), float(1.0));
+    // Simulates NVG white-phosphor luminance/contrast from per-slot
+    // `uSlotNirReflectance` uniform & `nirAuditClass` without mutating colorway.
+    const refVal = clamp(uSlotNirReflectance, float(0.02), float(1.0));
     const phosphorCool = vec3(0.62, 0.84, 0.96);
     const phosphorHot = vec3(0.94, 0.99, 1.0);
     const scanline = float(0.94).add(sin(positionWorld.y.mul(220.0)).mul(0.06));
@@ -371,6 +393,7 @@ export function createRigMaterialController(): RigMaterialController {
     }
 
     extraMaterials.push(mat);
+    mat.userData.managedByController = true;
     return mat;
   };
 
@@ -394,6 +417,7 @@ export function createRigMaterialController(): RigMaterialController {
     mat.colorNode = uColor;
     mat.opacityNode = uOpacity;
     mat.emissiveNode = uColor.mul(uEmissive);
+    mat.userData.managedByController = true;
     extraMaterials.push(mat);
 
     return {

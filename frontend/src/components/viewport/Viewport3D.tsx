@@ -7,10 +7,28 @@ import type {
   CatalogItemV5,
   CatalogV5,
   NodeEvaluationV5,
+  RigZone,
   SuasFitmentStatus,
 } from "../../types";
 import { type CameraViewPreset, TacticalCameraRig } from "../../three/cameraRig";
-import { classifySuasFitment, TacticalRigScene } from "../../three/rigScene";
+import { initGlbLoadersWithRenderer } from "../../three/gltfAssetLoader";
+import {
+  ALL_RIG_ZONES,
+  classifySuasFitment,
+  createDefaultZoneVisibility,
+  type RigReadinessMetrics,
+  TacticalRigScene,
+  type ZoneVisibilityMap,
+} from "../../three/rigScene";
+
+export interface ViewportReadinessSnapshot {
+  backend: "initializing" | "WebGPU" | "WebGL2 Fallback" | "unavailable";
+  loadedGlbs: number;
+  loadedGlbUrls: string;
+  boundsValid: boolean;
+  irAudit: "on" | "off";
+  visibleZones: string;
+}
 
 export interface Viewport3DProps {
   build: BuildTreeV5;
@@ -20,6 +38,8 @@ export interface Viewport3DProps {
   selectedZoneEmpty: string | null;
   pendingSku: string | null;
   nirAuditMode: boolean;
+  visibleZones?: ZoneVisibilityMap;
+  onReadinessChange?: (snapshot: ViewportReadinessSnapshot) => void;
   onSelectInstance: (instanceId: string | null) => void;
   onSelectZone: (parentInstanceId: string, zoneEmpty: string) => void;
   onPlacePalsCell: (
@@ -76,6 +96,8 @@ export function Viewport3D({
   selectedZoneEmpty,
   pendingSku,
   nirAuditMode,
+  visibleZones,
+  onReadinessChange,
   onSelectInstance,
   onSelectZone,
   onPlacePalsCell,
@@ -87,12 +109,25 @@ export function Viewport3D({
   const cameraRigRef = useRef<TacticalCameraRig | null>(null);
   const rendererRef = useRef<WebGPURenderer | null>(null);
 
+  const effectiveZones = useMemo<ZoneVisibilityMap>(
+    () => visibleZones ?? createDefaultZoneVisibility(),
+    [visibleZones]
+  );
+
   const [backendStatus, setBackendStatus] = useState<BackendStatus>({
     kind: "initializing",
   });
   const [activePreset, setActivePreset] = useState<CameraViewPreset>("iso");
+  const [assetRevision, setAssetRevision] = useState(0);
+  const [irAzimuthDeg, setIrAzimuthDeg] = useState(28);
+  const [readiness, setReadiness] = useState<RigReadinessMetrics>(() => ({
+    loadedGlbCount: 0,
+    loadedGlbUrls: [],
+    pendingGlbCount: 0,
+    boundsValid: false,
+    visibleZones: createDefaultZoneVisibility(),
+  }));
 
-  // Keep latest callbacks/props in refs for pointer handlers without tearing down renderer
   const callbacksRef = useRef({
     onSelectInstance,
     onSelectZone,
@@ -122,16 +157,23 @@ export function Viewport3D({
     const cameraRig = new TacticalCameraRig(initialW / initialH);
     cameraRig.setPreset("iso");
 
+    rigScene.setOnAssetsUpdated(() => {
+      if (!disposed) {
+        setAssetRevision((n) => n + 1);
+      }
+    });
+
     rigSceneRef.current = rigScene;
     cameraRigRef.current = cameraRig;
 
-    // Initial scene population
     rigScene.rebuild(build, catalog, evaluation, {
       selectedInstanceId,
       selectedZoneEmpty,
       pendingSku,
       nirAuditMode,
+      visibleZones: effectiveZones,
     });
+    setReadiness(rigScene.getReadinessMetrics());
 
     const renderer = new WebGPURenderer({
       canvas,
@@ -176,6 +218,10 @@ export function Viewport3D({
           return;
         }
         resizeRenderer();
+        // Configure KTX2Loader.setTranscoderPath('/basis/').detectSupport(renderer)
+        // strictly AFTER await renderer.init() resolves.
+        initGlbLoadersWithRenderer(renderer);
+        rigScene.markLoadersReady();
         const isWebGpu = Boolean(
           (renderer.backend as { isWebGPUBackend?: boolean } | undefined)
             ?.isWebGPUBackend
@@ -195,6 +241,8 @@ export function Viewport3D({
               ? err
               : "WebGPU and WebGL2 contexts unavailable in this browser environment.";
         setBackendStatus({ kind: "unavailable", reason: msg });
+        // Still allow GLTF + Meshopt loading in headless GPU-less environments
+        rigScene.markLoadersReady();
       });
 
     return () => {
@@ -210,7 +258,7 @@ export function Viewport3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Rebuild 3D rig deterministically when build/evaluation/catalog/selection change
+  // Rebuild 3D rig deterministically when build/evaluation/catalog/selection/GLBs change
   useEffect(() => {
     const rigScene = rigSceneRef.current;
     if (!rigScene) return;
@@ -219,7 +267,9 @@ export function Viewport3D({
       selectedZoneEmpty,
       pendingSku,
       nirAuditMode,
+      visibleZones: effectiveZones,
     });
+    setReadiness(rigScene.getReadinessMetrics());
   }, [
     build,
     catalog,
@@ -228,12 +278,26 @@ export function Viewport3D({
     selectedZoneEmpty,
     pendingSku,
     nirAuditMode,
+    effectiveZones,
+    assetRevision,
   ]);
 
-  // Instantaneous White-Phosphor NIR uniform toggle without mutating source colors
+  // Toggle multi-zone visibility cleanly without requiring full scene rebuild
+  useEffect(() => {
+    const rigScene = rigSceneRef.current;
+    if (!rigScene) return;
+    rigScene.setVisibleZones(effectiveZones);
+    setReadiness(rigScene.getReadinessMetrics());
+  }, [effectiveZones]);
+
+  // Instantaneous White-Phosphor NIR uniform & IR SpotLight toggle
   useEffect(() => {
     rigSceneRef.current?.setNirAuditMode(nirAuditMode);
   }, [nirAuditMode]);
+
+  useEffect(() => {
+    rigSceneRef.current?.setIrSpotlightAngles(irAzimuthDeg);
+  }, [irAzimuthDeg]);
 
   // Pointer interactions (orbit, pan, zoom, raycast click, PALS hover preview)
   useEffect(() => {
@@ -289,8 +353,12 @@ export function Viewport3D({
       const cameraRig = cameraRigRef.current;
       if (!rigScene || !cameraRig) return;
 
-      const { pendingSku: sku, onPlacePalsCell: placePals, onSelectZone: selZone, onSelectInstance: selInst } =
-        callbacksRef.current;
+      const {
+        pendingSku: sku,
+        onPlacePalsCell: placePals,
+        onSelectZone: selZone,
+        onSelectInstance: selInst,
+      } = callbacksRef.current;
 
       const [nx, ny] = toNdc(ev);
       const hit = rigScene.pick(nx, ny, cameraRig.camera, sku !== null);
@@ -343,6 +411,43 @@ export function Viewport3D({
     };
   }, []);
 
+  const backendAttr: ViewportReadinessSnapshot["backend"] =
+    backendStatus.kind === "ready"
+      ? backendStatus.backend
+      : backendStatus.kind === "initializing"
+        ? "initializing"
+        : "unavailable";
+
+  const visibleZonesAttr = useMemo(
+    () =>
+      ALL_RIG_ZONES.filter((z: RigZone) => effectiveZones[z]).join(","),
+    [effectiveZones]
+  );
+
+  const loadedGlbsAttr = String(readiness.loadedGlbCount);
+  const loadedGlbUrlsAttr = readiness.loadedGlbUrls.join(",");
+  const boundsValidAttr = readiness.boundsValid ? "true" : "false";
+  const irAuditAttr = nirAuditMode ? "on" : "off";
+
+  useEffect(() => {
+    onReadinessChange?.({
+      backend: backendAttr,
+      loadedGlbs: readiness.loadedGlbCount,
+      loadedGlbUrls: loadedGlbUrlsAttr,
+      boundsValid: readiness.boundsValid,
+      irAudit: irAuditAttr,
+      visibleZones: visibleZonesAttr,
+    });
+  }, [
+    onReadinessChange,
+    backendAttr,
+    readiness.loadedGlbCount,
+    loadedGlbUrlsAttr,
+    readiness.boundsValid,
+    irAuditAttr,
+    visibleZonesAttr,
+  ]);
+
   const selectedNode = useMemo(
     () =>
       selectedInstanceId
@@ -389,7 +494,13 @@ export function Viewport3D({
     <div
       ref={containerRef}
       data-testid="viewport-3d"
-      data-nir-audit={nirAuditMode ? "on" : "off"}
+      data-backend={backendAttr}
+      data-loaded-glbs={loadedGlbsAttr}
+      data-loaded-glb-urls={loadedGlbUrlsAttr}
+      data-bounds-valid={boundsValidAttr}
+      data-ir-audit={irAuditAttr}
+      data-nir-audit={irAuditAttr}
+      data-visible-zones={visibleZonesAttr}
       style={{
         position: "relative",
         width: "100%",
@@ -407,6 +518,12 @@ export function Viewport3D({
       <canvas
         ref={canvasRef}
         aria-label="Spec 05 3D Tactical Gear Viewport"
+        data-backend={backendAttr}
+        data-loaded-glbs={loadedGlbsAttr}
+        data-loaded-glb-urls={loadedGlbUrlsAttr}
+        data-bounds-valid={boundsValidAttr}
+        data-ir-audit={irAuditAttr}
+        data-visible-zones={visibleZonesAttr}
         style={{
           display: backendStatus.kind === "unavailable" ? "none" : "block",
           width: "100%",
@@ -474,7 +591,7 @@ export function Viewport3D({
         </div>
       )}
 
-      {/* Top-Left HUD: Renderer + NIR Audit Indicator */}
+      {/* Top-Left HUD: Renderer + GLB Readiness + NIR Audit Indicator */}
       <div
         style={{
           position: "absolute",
@@ -484,7 +601,7 @@ export function Viewport3D({
           flexDirection: "column",
           gap: "6px",
           pointerEvents: "none",
-          maxWidth: "320px",
+          maxWidth: "340px",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
@@ -504,6 +621,19 @@ export function Viewport3D({
               : backendStatus.kind === "initializing"
                 ? "3D // INIT"
                 : "3D // HEADLESS"}
+          </span>
+          <span
+            style={{
+              padding: "3px 8px",
+              borderRadius: "6px",
+              fontFamily: "var(--mono, monospace)",
+              fontSize: "0.7rem",
+              background: "rgba(8, 14, 26, 0.85)",
+              border: "1px solid rgba(148, 163, 184, 0.28)",
+              color: "#93c5fd",
+            }}
+          >
+            GLB: {readiness.loadedGlbCount}
           </span>
           <span
             style={{
@@ -538,6 +668,7 @@ export function Viewport3D({
               fontSize: "0.68rem",
               color: "#dbeafe",
               lineHeight: 1.4,
+              pointerEvents: "auto",
             }}
           >
             <div>NVG Diagnostic (Source colorway preserved)</div>
@@ -547,6 +678,29 @@ export function Viewport3D({
             <div style={{ color: "#f8fafc", fontWeight: 700 }}>
               ■ Hot Flare: Unwrapped RequiresWrap / Non-NIR
             </div>
+            <label
+              data-testid="ir-spotlight-controls"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                marginTop: "6px",
+                color: "#bae6fd",
+              }}
+            >
+              <span>IR Beam:</span>
+              <input
+                type="range"
+                data-testid="ir-spotlight-azimuth"
+                aria-label="IR Illuminator Azimuth"
+                min={-180}
+                max={180}
+                value={irAzimuthDeg}
+                onChange={(e) => setIrAzimuthDeg(Number(e.target.value))}
+                style={{ width: "110px", accentColor: "#93c5fd" }}
+              />
+              <span>{irAzimuthDeg}&deg;</span>
+            </label>
           </div>
         )}
 

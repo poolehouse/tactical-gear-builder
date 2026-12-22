@@ -22,12 +22,21 @@ import type {
   PortLink,
   QuotesResponseV5,
   RegulationPolicy,
+  RigZone,
   SopPresetV5,
   V5RegulationRule,
   VendorPin,
   VendorQuoteV5,
 } from "../types";
 import { SCHEMA_VERSION_V5 } from "../types";
+
+export const DEFAULT_VISIBLE_ZONES: Record<RigZone, boolean> = {
+  plate_carrier: true,
+  chest_rig: true,
+  battle_belt: true,
+  helmet: true,
+  pack: true,
+};
 
 const EMPTY_BUILD: BuildTreeV5 = {
   schema_version: SCHEMA_VERSION_V5,
@@ -310,6 +319,7 @@ export interface BuildStoreState {
   selectedZoneEmpty: string | null;
   pendingSku: string | null;
   nirAuditMode: boolean;
+  visibleZones: Record<RigZone, boolean>;
   quotesBySku: Record<string, QuotesResponseV5>;
   quotesLoading: boolean;
   savedBuildId: string | null;
@@ -341,6 +351,8 @@ export interface BuildStoreState {
   addPortLink: (link: PortLink) => void;
   removePortLink: (index: number) => void;
   toggleNirAudit: (enabled?: boolean) => void;
+  toggleZoneVisibility: (zone: RigZone, visible?: boolean) => void;
+  setAllZonesVisible: (visible: boolean) => void;
   setRules: (rules: V5RegulationRule[]) => void;
   setColorway: (colorway: Colorway | null) => void;
   setPolicyAndRole: (
@@ -368,6 +380,7 @@ export const useBuildStore = create<BuildStoreState>((set, get) => ({
   selectedZoneEmpty: null,
   pendingSku: null,
   nirAuditMode: false,
+  visibleZones: { ...DEFAULT_VISIBLE_ZONES },
   quotesBySku: {},
   quotesLoading: false,
   savedBuildId: null,
@@ -701,6 +714,25 @@ export const useBuildStore = create<BuildStoreState>((set, get) => ({
     set((state) => ({
       nirAuditMode: enabled !== undefined ? enabled : !state.nirAuditMode,
     })),
+
+  toggleZoneVisibility: (zone, visible) =>
+    set((state) => ({
+      visibleZones: {
+        ...state.visibleZones,
+        [zone]: visible !== undefined ? visible : !state.visibleZones[zone],
+      },
+    })),
+
+  setAllZonesVisible: (visible) =>
+    set({
+      visibleZones: {
+        plate_carrier: visible,
+        chest_rig: visible,
+        battle_belt: visible,
+        helmet: visible,
+        pack: visible,
+      },
+    }),
 
   setRules: (rules) => {
     const { build, catalogV5, quotesBySku } = get();

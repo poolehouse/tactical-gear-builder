@@ -16,6 +16,7 @@ import type {
   PortAnchorDef,
   PresetSummary,
   RegulationPolicy,
+  RigZone,
   RolePreset,
   SlotAddress,
   V5RegulationRule,
@@ -27,7 +28,10 @@ import { SlotPanel } from "./components/SlotPanel";
 import { ComponentBrowser } from "./components/ComponentBrowser";
 import { BomPanel } from "./components/BomPanel";
 import { colorwayLabel } from "./components/CompliancePanel";
-import { Viewport3D } from "./components/viewport/Viewport3D";
+import {
+  Viewport3D,
+  type ViewportReadinessSnapshot,
+} from "./components/viewport/Viewport3D";
 import { BomPanelV5 } from "./components/bom/BomPanelV5";
 import { useBuildStore } from "./store/useBuildStore";
 
@@ -72,6 +76,14 @@ const ROLE_LABELS: Record<string, string> = {
   recce: "Recce",
 };
 
+const RIG_ZONE_TOGGLES: readonly { zone: RigZone; label: string }[] = [
+  { zone: "plate_carrier", label: "Plate Carrier" },
+  { zone: "chest_rig", label: "Chest Rig" },
+  { zone: "battle_belt", label: "Battle Belt" },
+  { zone: "helmet", label: "Helmet" },
+  { zone: "pack", label: "Pack" },
+];
+
 export type Status = { kind: "ok" | "error" | "info"; text: string } | null;
 type AppMode = "2d" | "3d";
 
@@ -112,6 +124,8 @@ function hasRuleKind(
 
 export function App() {
   const [mode, setMode] = useState<AppMode>("2d");
+  const [viewportReadiness, setViewportReadiness] =
+    useState<ViewportReadinessSnapshot | null>(null);
 
   // --- engine boot -----------------------------------------------------------
   const [engine, setEngine] = useState<Engine | null>(null);
@@ -129,6 +143,7 @@ export function App() {
   const v5SelectedZoneEmpty = useBuildStore((s) => s.selectedZoneEmpty);
   const v5PendingSku = useBuildStore((s) => s.pendingSku);
   const nirAuditMode = useBuildStore((s) => s.nirAuditMode);
+  const visibleZones = useBuildStore((s) => s.visibleZones);
   const quotesBySku = useBuildStore((s) => s.quotesBySku);
   const quotesLoading = useBuildStore((s) => s.quotesLoading);
   const savedBuildId = useBuildStore((s) => s.savedBuildId);
@@ -150,6 +165,7 @@ export function App() {
   const addPortLink = useBuildStore((s) => s.addPortLink);
   const removePortLink = useBuildStore((s) => s.removePortLink);
   const toggleNirAudit = useBuildStore((s) => s.toggleNirAudit);
+  const toggleZoneVisibility = useBuildStore((s) => s.toggleZoneVisibility);
   const setV5Rules = useBuildStore((s) => s.setRules);
   const setV5Colorway = useBuildStore((s) => s.setColorway);
   const setV5PolicyAndRole = useBuildStore((s) => s.setPolicyAndRole);
@@ -893,6 +909,26 @@ export function App() {
               />
               <span>Valid Adapter Chains (&le;4 hops)</span>
             </label>
+
+            <div className="v5-zone-toggles" data-testid="zone-visibility-bar">
+              <span className="ctx-label">Rig Stack:</span>
+              {RIG_ZONE_TOGGLES.map(({ zone, label }) => {
+                const isVisible = visibleZones[zone];
+                return (
+                  <button
+                    key={zone}
+                    type="button"
+                    data-testid={`zone-toggle-${zone}`}
+                    aria-pressed={isVisible}
+                    data-visible={isVisible ? "true" : "false"}
+                    className={`mode-btn v5-zone-btn ${isVisible ? "is-active" : ""}`}
+                    onClick={() => toggleZoneVisibility(zone)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {v5LastError && (
@@ -1074,7 +1110,15 @@ export function App() {
             </aside>
 
             {/* Center column: 3D WebGPU / TSL Viewport */}
-            <section className="v5-viewport-pane">
+            <section
+              className="v5-viewport-pane"
+              data-backend={viewportReadiness?.backend ?? "initializing"}
+              data-loaded-glbs={String(viewportReadiness?.loadedGlbs ?? 0)}
+              data-loaded-glb-urls={viewportReadiness?.loadedGlbUrls ?? ""}
+              data-bounds-valid={viewportReadiness?.boundsValid ? "true" : "false"}
+              data-ir-audit={nirAuditMode ? "on" : "off"}
+              data-visible-zones={viewportReadiness?.visibleZones ?? ""}
+            >
               <Viewport3D
                 build={v5Build}
                 evaluation={v5Evaluation}
@@ -1083,6 +1127,8 @@ export function App() {
                 selectedZoneEmpty={v5ActiveZone?.zone_empty ?? v5SelectedZoneEmpty}
                 pendingSku={v5PendingSku}
                 nirAuditMode={nirAuditMode}
+                visibleZones={visibleZones}
+                onReadinessChange={setViewportReadiness}
                 onSelectInstance={(id) => setV5SelectedInstance(id)}
                 onSelectZone={(parentId, zoneEmpty) =>
                   setV5SelectedZone(zoneEmpty, parentId)

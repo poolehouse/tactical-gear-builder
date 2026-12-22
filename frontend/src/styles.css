@@ -1587,3 +1587,20 @@ button {
   margin-top: 4px;
 }
 
+.v5-zone-toggles {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.v5-zone-btn {
+  padding: 3px 8px;
+  font-size: 0.68rem;
+  border-color: var(--border);
+}
+
+.v5-zone-btn:not(.is-active) {
+  opacity: 0.58;
+}
