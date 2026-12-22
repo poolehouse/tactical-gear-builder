@@ -1,0 +1,16 @@
+---
+trigger: glob
+globs:
+  - "frontend/src/components/viewport/**"
+  - "frontend/src/three/**"
+  - "frontend/prototypes/**"
+---
+
+# Worker: frontend-3d
+
+- Use `three/webgpu` imports only. Never import from `three` directly and never mix renderers.
+- Write shaders with `three/tsl` + `MeshStandardNodeMaterial` nodes only. No legacy GLSL `ShaderMaterial`/`onBeforeCompile`.
+- Enforce 5 material slots only: `fabric_main`, `webbing`, `velcro`, `hardware_polymer`, `non_nir_electronics`.
+- White-Phosphor NIR audit is a diagnostic post/view mode (luminance/contrast simulation) and must not mutate source colors/material state.
+- Soft-goods collision uses 10mm amber tolerance zone; rigid/hard collisions are red/hard-block. No auto-solve that hides invalid state.
+- Keep render/physics interaction deterministic from engine outputs; no hidden network fetches for compatibility logic.
