@@ -14,10 +14,13 @@
 #![warn(missing_docs)]
 
 pub mod csv_models;
+pub mod gltf_validator;
 pub mod normalizer;
 pub mod pricing_seed;
 pub mod sample_csvs;
 pub mod sql_gen;
+pub mod v5_loader;
+pub mod v5_models;
 
 use serde::Deserialize;
 use std::path::PathBuf;

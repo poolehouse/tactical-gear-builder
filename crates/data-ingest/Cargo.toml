@@ -18,5 +18,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 slug.workspace = true
+# glTF 2.0 loader: default features disabled so no image decoding is pulled
+# in; only GLB/glTF JSON node and material metadata are parsed.
+gltf = { version = "1.4", default-features = false, features = ["names", "utils"] }
 
 [dev-dependencies]
