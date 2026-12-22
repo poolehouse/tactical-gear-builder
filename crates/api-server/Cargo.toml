@@ -17,6 +17,14 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+hyper = { version = "1.12", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http = "1.5"
+http-body-util = "0.1"
+rand = "0.8"
+url = "2.5"
 
 [dev-dependencies]
 tower.workspace = true

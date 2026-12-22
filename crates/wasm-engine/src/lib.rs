@@ -23,7 +23,19 @@ use core_engine::pricing::Colorway;
 use core_engine::regulation::{
     ComplianceReport, OperationalRole, RegulationPolicy, apply_preset, evaluate_compliance,
 };
+use core_engine::schema::v5::{
+    AdapterDefV5, BuildNode, BuildTreeV5, CatalogV5, InterfaceStandard as V5InterfaceStandard,
+    VendorQuoteV5,
+};
+use core_engine::v5::{
+    BuildEvaluationV5, MAX_ADAPTER_BFS_DEPTH, default_v5_adapters, default_v5_catalog,
+    evaluate_build_v5 as core_evaluate_build_v5, export_bom_csv_v5 as core_export_bom_csv_v5,
+    export_bom_markdown_v5 as core_export_bom_markdown_v5,
+    suggest_adapters_v5 as core_suggest_adapters_v5,
+    validate_placement_v5 as core_validate_placement_v5,
+};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
 /// The deterministic catalog seed, embedded at compile time. Regenerate with
@@ -331,6 +343,160 @@ impl Draft {
             self.policy,
             self.role,
         ))
+    }
+}
+
+// --- Spec 05 WASM entrypoints ---------------------------------------------------
+
+/// Request payload for [`validate_placement_v5`].
+#[derive(Deserialize)]
+struct ValidatePlacementInputV5 {
+    build: BuildTreeV5,
+    candidate: BuildNode,
+    #[serde(default)]
+    catalog: Option<CatalogV5>,
+}
+
+/// Request payload for [`suggest_adapters_v5`].
+#[derive(Deserialize)]
+struct SuggestAdaptersInputV5 {
+    from_interface: V5InterfaceStandard,
+    to_interface: V5InterfaceStandard,
+    #[serde(default)]
+    adapters: Option<Vec<AdapterDefV5>>,
+    #[serde(default)]
+    max_depth: Option<usize>,
+}
+
+/// Request payload for [`evaluate_build_v5`]: accepts either a wrapped
+/// `{ build, catalog?, quotes? }` object or a bare [`BuildTreeV5`].
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum EvaluateBuildInputV5 {
+    Wrapped {
+        build: BuildTreeV5,
+        #[serde(default)]
+        catalog: Option<CatalogV5>,
+        #[serde(default)]
+        quotes: BTreeMap<String, Vec<VendorQuoteV5>>,
+    },
+    Direct(BuildTreeV5),
+}
+
+/// Request payload for [`export_bom_markdown_v5`] and [`export_bom_csv_v5`]:
+/// accepts either a pre-computed [`BuildEvaluationV5`] or an evaluation request.
+#[derive(Deserialize)]
+struct EvaluateBomRequestV5 {
+    build: BuildTreeV5,
+    #[serde(default)]
+    catalog: Option<CatalogV5>,
+    #[serde(default)]
+    quotes: BTreeMap<String, Vec<VendorQuoteV5>>,
+    #[serde(default)]
+    build_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ExportBomInputV5 {
+    Evaluated(Box<BuildEvaluationV5>),
+    EvaluateRequest(Box<EvaluateBomRequestV5>),
+}
+
+/// Validate placing a candidate [`BuildNode`] onto a Spec 05 [`BuildTreeV5`].
+#[wasm_bindgen]
+pub fn validate_placement_v5(input_json: &str) -> Result<String, JsValue> {
+    validate_placement_v5_json(input_json).map_err(|err| JsValue::from_str(&err))
+}
+
+/// Solve bounded BFS (max depth 4) multi-hop adapter chains between two Spec 05
+/// interfaces.
+#[wasm_bindgen]
+pub fn suggest_adapters_v5(input_json: &str) -> Result<String, JsValue> {
+    suggest_adapters_v5_json(input_json).map_err(|err| JsValue::from_str(&err))
+}
+
+/// Evaluate a full Spec 05 [`BuildTreeV5`] (PALS bitmask, adapters, sUAS bay
+/// fitment, port links, rollups, and compliance).
+#[wasm_bindgen]
+pub fn evaluate_build_v5(input_json: &str) -> Result<String, JsValue> {
+    evaluate_build_v5_json(input_json).map_err(|err| JsValue::from_str(&err))
+}
+
+/// Export a deterministic Spec 05 Markdown BOM + telemetry + compliance report.
+#[wasm_bindgen]
+pub fn export_bom_markdown_v5(input_json: &str) -> Result<String, JsValue> {
+    export_bom_markdown_v5_json(input_json).map_err(|err| JsValue::from_str(&err))
+}
+
+/// Export a deterministic Spec 05 RFC-4180 CSV BOM + telemetry + compliance report.
+#[wasm_bindgen]
+pub fn export_bom_csv_v5(input_json: &str) -> Result<String, JsValue> {
+    export_bom_csv_v5_json(input_json).map_err(|err| JsValue::from_str(&err))
+}
+
+fn validate_placement_v5_json(input_json: &str) -> Result<String, String> {
+    let req: ValidatePlacementInputV5 = serde_json::from_str(input_json)
+        .map_err(|err| format!("invalid validate_placement_v5 input: {err}"))?;
+    let catalog = req.catalog.unwrap_or_else(default_v5_catalog);
+    let result = core_validate_placement_v5(&catalog, &req.build, &req.candidate);
+    Ok(to_json(&result))
+}
+
+fn suggest_adapters_v5_json(input_json: &str) -> Result<String, String> {
+    let req: SuggestAdaptersInputV5 = serde_json::from_str(input_json)
+        .map_err(|err| format!("invalid suggest_adapters_v5 input: {err}"))?;
+    let adapters = req.adapters.unwrap_or_else(default_v5_adapters);
+    let max_depth = req.max_depth.unwrap_or(MAX_ADAPTER_BFS_DEPTH);
+    let suggestions =
+        core_suggest_adapters_v5(req.from_interface, req.to_interface, &adapters, max_depth);
+    Ok(to_json(&suggestions))
+}
+
+fn evaluate_build_v5_json(input_json: &str) -> Result<String, String> {
+    let req: EvaluateBuildInputV5 = serde_json::from_str(input_json)
+        .map_err(|err| format!("invalid evaluate_build_v5 input: {err}"))?;
+    let eval = match req {
+        EvaluateBuildInputV5::Wrapped {
+            build,
+            catalog,
+            quotes,
+        } => {
+            let cat = catalog.unwrap_or_else(default_v5_catalog);
+            core_evaluate_build_v5(&cat, &build, &quotes)
+        }
+        EvaluateBuildInputV5::Direct(build) => {
+            let cat = default_v5_catalog();
+            core_evaluate_build_v5(&cat, &build, &BTreeMap::new())
+        }
+    };
+    Ok(to_json(&eval))
+}
+
+fn export_bom_markdown_v5_json(input_json: &str) -> Result<String, String> {
+    let req: ExportBomInputV5 = serde_json::from_str(input_json)
+        .map_err(|err| format!("invalid export_bom_markdown_v5 input: {err}"))?;
+    match req {
+        ExportBomInputV5::Evaluated(eval) => Ok(core_export_bom_markdown_v5(&eval, None)),
+        ExportBomInputV5::EvaluateRequest(req) => {
+            let cat = req.catalog.unwrap_or_else(default_v5_catalog);
+            let eval = core_evaluate_build_v5(&cat, &req.build, &req.quotes);
+            let name = req.build_name.as_deref().or(req.build.name.as_deref());
+            Ok(core_export_bom_markdown_v5(&eval, name))
+        }
+    }
+}
+
+fn export_bom_csv_v5_json(input_json: &str) -> Result<String, String> {
+    let req: ExportBomInputV5 = serde_json::from_str(input_json)
+        .map_err(|err| format!("invalid export_bom_csv_v5 input: {err}"))?;
+    match req {
+        ExportBomInputV5::Evaluated(eval) => Ok(core_export_bom_csv_v5(&eval)),
+        ExportBomInputV5::EvaluateRequest(req) => {
+            let cat = req.catalog.unwrap_or_else(default_v5_catalog);
+            let eval = core_evaluate_build_v5(&cat, &req.build, &req.quotes);
+            Ok(core_export_bom_csv_v5(&eval))
+        }
     }
 }
 
@@ -644,5 +810,130 @@ mod tests {
         // Clearing the context removes the compliance report again.
         let state = draft_state(&catalog, &draft, None, None, None);
         assert!(state.compliance.is_none());
+    }
+
+    #[test]
+    fn v5_entrypoints_solve_adapters_evaluate_and_export_bom_deterministically() {
+        use core_engine::schema::v5::{
+            AdapterSuggestion, RigZone, SCHEMA_VERSION_V5, V5RegulationRule, VendorPin,
+        };
+        use core_engine::v5::PlacementValidationV5;
+
+        // 1. suggest_adapters_v5: CryeZip8 -> SpiritusLv119Zip (4-hop chain).
+        let adapters_req = serde_json::json!({
+            "from_interface": "crye_zip8",
+            "to_interface": "spiritus_lv119_zip"
+        });
+        let adapters_json = suggest_adapters_v5_json(&adapters_req.to_string()).unwrap();
+        let suggestions: Vec<AdapterSuggestion> = serde_json::from_str(&adapters_json).unwrap();
+        assert_eq!(suggestions.len(), 1);
+        assert_eq!(suggestions[0].depth, 4);
+
+        // 2. validate_placement_v5: clean placement vs PALS overlap.
+        let base_build = BuildTreeV5 {
+            schema_version: SCHEMA_VERSION_V5,
+            name: Some("WASM V5 Test".into()),
+            colorway: Some(Colorway::Multicam),
+            regulation_policy: None,
+            operational_role: None,
+            rules: vec![
+                V5RegulationRule::RequireNirCompliant {
+                    allow_wrapped: true,
+                },
+                V5RegulationRule::MaxOverridePlacements(0),
+            ],
+            nodes: vec![BuildNode {
+                instance_id: "carrier-1".into(),
+                sku_id: "crye-jpc-2-0".into(),
+                colorway: Some(Colorway::Multicam),
+                rig_zone: RigZone::PlateCarrier,
+                parent_instance_id: None,
+                target_zone_empty: None,
+                grid_anchor: None,
+                field_expedient_override: false,
+                override_transform: None,
+                vendor_pin: VendorPin::AutoLowest,
+                children: vec![BuildNode {
+                    instance_id: "p1".into(),
+                    sku_id: "esstac-kywi-556-double".into(),
+                    colorway: Some(Colorway::Multicam),
+                    rig_zone: RigZone::PlateCarrier,
+                    parent_instance_id: Some("carrier-1".into()),
+                    target_zone_empty: Some("zone_front".into()),
+                    grid_anchor: Some((0, 0)),
+                    field_expedient_override: false,
+                    override_transform: None,
+                    vendor_pin: VendorPin::Pinned("esstac_direct".into()),
+                    children: Vec::new(),
+                }],
+            }],
+            port_links: Vec::new(),
+        };
+
+        let overlap_req = serde_json::json!({
+            "build": base_build,
+            "candidate": {
+                "instance_id": "p2",
+                "sku_id": "esstac-kywi-556-double",
+                "colorway": "multicam",
+                "rig_zone": "plate_carrier",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "zone_front",
+                "grid_anchor": [1, 0],
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest"
+            }
+        });
+        let overlap_res: PlacementValidationV5 =
+            serde_json::from_str(&validate_placement_v5_json(&overlap_req.to_string()).unwrap())
+                .unwrap();
+        assert!(!overlap_res.valid);
+        assert_eq!(
+            overlap_res.pals_check.unwrap().colliding_cells,
+            vec![(1, 0), (1, 1)]
+        );
+
+        // 3. evaluate_build_v5 with live quotes + deterministic BOM exports.
+        let eval_req = serde_json::json!({
+            "build": base_build,
+            "quotes": {
+                "esstac-kywi-556-double": [
+                    {
+                        "vendor_id": "esstac_direct",
+                        "vendor_name": "Esstac Direct",
+                        "price_cents": 5000,
+                        "in_stock": true,
+                        "product_url": "https://esstac.com"
+                    }
+                ]
+            }
+        });
+        let eval_json = evaluate_build_v5_json(&eval_req.to_string()).unwrap();
+        let eval: BuildEvaluationV5 = serde_json::from_str(&eval_json).unwrap();
+        assert!(eval.valid);
+        assert!(eval.compliance.compliant);
+        assert_eq!(eval.total_msrp_cents, 24100 + 5500);
+        assert_eq!(eval.live_market_total_cents, Some(24100 + 5000));
+        assert_eq!(eval.savings_vs_msrp_cents, Some(500));
+
+        // Both pre-evaluated and request-style BOM export inputs produce identical outputs.
+        let md_from_eval = export_bom_markdown_v5_json(&eval_json).unwrap();
+        let md_from_req = export_bom_markdown_v5_json(&eval_req.to_string()).unwrap();
+        assert!(md_from_eval.contains("$296.00"));
+        assert!(md_from_eval.contains("pinned:esstac_direct"));
+        assert!(md_from_req.contains("WASM V5 Test"));
+
+        let csv_from_eval = export_bom_csv_v5_json(&eval_json).unwrap();
+        let csv_from_req = export_bom_csv_v5_json(&eval_req.to_string()).unwrap();
+        assert_eq!(csv_from_eval, csv_from_req);
+        assert!(csv_from_eval.contains("pinned:esstac_direct"));
+        assert!(csv_from_eval.contains("29100"));
+
+        // 4. Fail closed on malformed JSON across all 5 entrypoints.
+        assert!(validate_placement_v5_json("{").is_err());
+        assert!(suggest_adapters_v5_json("{").is_err());
+        assert!(evaluate_build_v5_json("{").is_err());
+        assert!(export_bom_markdown_v5_json("{").is_err());
+        assert!(export_bom_csv_v5_json("{").is_err());
     }
 }

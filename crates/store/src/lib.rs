@@ -46,6 +46,15 @@ use sqlx::{Executor, Row, Sqlite, SqlitePool};
 use thiserror::Error;
 use uuid::Uuid;
 
+pub mod spec05;
+pub use spec05::{
+    MAX_SOURCES_PER_SKU, MIN_FULL_COMPETITIVE_SOURCES, NewSavedBuild, NewVendorAllowlist,
+    NewVendorListing, NewVendorQuote, PollableListing, QuoteSourceType, SavedBuildRecord,
+    SkuQuotesQueryResult, SkuVendorQuote, UpdateSavedBuild, VendorAllowlistEntry, VendorListing,
+    VendorQuoteRecord, is_unvetted_marketplace_host, normalized_host_port,
+    validate_currency_usd, validate_region_not_cn, validate_vetted_url,
+};
+
 /// The loadout document schema version this crate writes and understands.
 pub const STORE_SCHEMA_VERSION: i64 = 1;
 
@@ -65,6 +74,19 @@ pub enum StoreError {
     /// No loadout with the requested id exists.
     #[error("unknown loadout id `{0}`")]
     UnknownLoadout(Uuid),
+    /// No saved build with the requested id exists.
+    #[error("unknown saved build id `{0}`")]
+    UnknownBuild(Uuid),
+    /// No vendor listing with the requested id exists.
+    #[error("unknown vendor listing id {0}")]
+    UnknownListing(i64),
+    /// Vendor is not allowlisted or verified authorized.
+    #[error("vendor `{0}` is not allowlisted or not verified authorized")]
+    VendorNotAllowlisted(String),
+    /// Fail-closed validation rejection (CN origin, unvetted marketplace,
+    /// non-USD currency, out-of-range integer money, domain mismatch).
+    #[error("validation error: {0}")]
+    Validation(String),
     /// The caller's expected version does not match the stored version.
     #[error("version conflict: current version is {current_version}")]
     VersionConflict {

@@ -46,6 +46,8 @@ use core_engine::pricing::Colorway;
 use core_engine::regulation::{
     ComplianceReport, OperationalRole, PresetPlacement, RegulationPolicy, evaluate_compliance,
 };
+use core_engine::schema::v5::CatalogV5;
+use core_engine::v5::default_v5_catalog;
 use serde::{Deserialize, Serialize};
 use store::{LoadoutMetadata, PersistedLoadout, Store, StoreError, StoredPlacement};
 use thiserror::Error;
@@ -53,11 +55,16 @@ use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 use uuid::Uuid;
 
+pub mod parsers;
+pub mod poller;
+pub mod v5;
+
 /// Shared application state: the immutable product catalog plus, when the
 /// server booted with a database, the persistence layer.
 #[derive(Clone)]
 pub struct AppState {
     catalog: Arc<Catalog>,
+    v5_catalog: Arc<CatalogV5>,
     store: Option<Arc<Store>>,
 }
 
@@ -67,6 +74,7 @@ impl AppState {
     pub fn new(catalog: Catalog) -> Self {
         Self {
             catalog: Arc::new(catalog),
+            v5_catalog: Arc::new(default_v5_catalog()),
             store: None,
         }
     }
@@ -76,13 +84,25 @@ impl AppState {
     pub fn with_store(catalog: Catalog, store: impl Into<Arc<Store>>) -> Self {
         Self {
             catalog: Arc::new(catalog),
+            v5_catalog: Arc::new(default_v5_catalog()),
             store: Some(store.into()),
         }
+    }
+
+    /// Override the Spec 05 catalog (primarily for tests).
+    pub fn with_v5_catalog(mut self, v5_catalog: CatalogV5) -> Self {
+        self.v5_catalog = Arc::new(v5_catalog);
+        self
     }
 
     /// The shared catalog.
     pub fn catalog(&self) -> &Catalog {
         &self.catalog
+    }
+
+    /// The shared Spec 05 catalog.
+    pub fn v5_catalog(&self) -> &CatalogV5 {
+        &self.v5_catalog
     }
 
     /// The persistence layer, when one is configured.
@@ -91,8 +111,8 @@ impl AppState {
     }
 }
 
-/// Build the full API router — all v1 routes, HTTP tracing, and permissive
-/// CORS — over `state`.
+/// Build the full API router — all v1 and v5 routes, HTTP tracing, and
+/// permissive CORS — over `state`.
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
@@ -114,6 +134,14 @@ pub fn build_router(state: AppState) -> Router {
             get(get_loadout).patch(update_loadout).delete(delete_loadout),
         )
         .route("/api/v1/loadouts/{id}/evaluate", get(evaluate_stored_loadout))
+        // Spec 05 routes
+        .route("/api/v5/quotes", get(v5::get_quotes_v5))
+        .route("/api/v5/builds", post(v5::create_build_v5))
+        .route("/api/v5/builds/export", post(v5::export_build_v5))
+        .route(
+            "/api/v5/builds/{id}",
+            get(v5::get_build_v5).put(v5::update_build_v5),
+        )
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
         .with_state(state)
@@ -192,6 +220,21 @@ pub enum ApiError {
     /// No loadout with the requested id exists (404).
     #[error("unknown loadout id `{0}`")]
     UnknownLoadout(Uuid),
+    /// No saved build with the requested id exists (404).
+    #[error("unknown saved build id `{0}`")]
+    UnknownBuild(Uuid),
+    /// No SKU with the requested id exists (404).
+    #[error("unknown sku `{0}`")]
+    UnknownSku(String),
+    /// No vendor listing with the requested id exists (404).
+    #[error("unknown vendor listing id {0}")]
+    UnknownListing(i64),
+    /// Vendor is not allowlisted or verified authorized (400).
+    #[error("vendor `{0}` is not allowlisted or not verified authorized")]
+    VendorNotAllowlisted(String),
+    /// Fail-closed validation rejection (400).
+    #[error("validation error: {0}")]
+    Validation(String),
     /// No catalog revision with the requested version exists (404).
     #[error("unknown catalog revision {0}")]
     UnknownCatalogRevision(i64),
@@ -216,9 +259,15 @@ impl IntoResponse for ApiError {
             ApiError::UnknownPlatform(_)
             | ApiError::UnknownPreset(_)
             | ApiError::UnknownLoadout(_)
+            | ApiError::UnknownBuild(_)
+            | ApiError::UnknownSku(_)
+            | ApiError::UnknownListing(_)
             | ApiError::UnknownCatalogRevision(_) => StatusCode::NOT_FOUND,
-            ApiError::MissingParam(_) | ApiError::InvalidParam { .. } => StatusCode::BAD_REQUEST,
-            ApiError::InvalidBody(_) => StatusCode::BAD_REQUEST,
+            ApiError::MissingParam(_)
+            | ApiError::InvalidParam { .. }
+            | ApiError::InvalidBody(_)
+            | ApiError::VendorNotAllowlisted(_)
+            | ApiError::Validation(_) => StatusCode::BAD_REQUEST,
             ApiError::Catalog(_) | ApiError::CorruptOrInvalidRecord { .. } => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -241,9 +290,13 @@ impl IntoResponse for ApiError {
 }
 
 /// Map a [`StoreError`] onto its transport-level `ApiError`.
-fn store_error(error: StoreError) -> ApiError {
+pub(crate) fn store_error(error: StoreError) -> ApiError {
     match error {
         StoreError::UnknownLoadout(id) => ApiError::UnknownLoadout(id),
+        StoreError::UnknownBuild(id) => ApiError::UnknownBuild(id),
+        StoreError::UnknownListing(id) => ApiError::UnknownListing(id),
+        StoreError::VendorNotAllowlisted(vendor) => ApiError::VendorNotAllowlisted(vendor),
+        StoreError::Validation(msg) => ApiError::Validation(msg),
         StoreError::UnknownCatalogRevision(version) => ApiError::UnknownCatalogRevision(version),
         StoreError::VersionConflict { current_version } => ApiError::VersionConflict {
             current_version,
@@ -691,7 +744,7 @@ async fn loadout_from_preset(
 // --- Spec-05: persisted loadout handlers --------------------------------------------
 
 /// Resolve the store, or explain that this server booted stateless.
-fn require_store(state: &AppState) -> Result<&Arc<Store>, ApiError> {
+pub(crate) fn require_store(state: &AppState) -> Result<&Arc<Store>, ApiError> {
     state.store().ok_or(ApiError::PersistenceUnavailable)
 }
 
