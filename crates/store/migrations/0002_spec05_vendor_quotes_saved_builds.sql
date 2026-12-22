@@ -7,7 +7,6 @@
 -- - Source-of-truth vendor URLs must come from allowlisted vendors.
 -- - This migration is additive and does not alter existing Spec 04 tables.
 
-BEGIN TRANSACTION;
 
 CREATE TABLE IF NOT EXISTS vendor_allowlist (
     vendor_id TEXT PRIMARY KEY,
@@ -89,4 +88,3 @@ CREATE INDEX IF NOT EXISTS idx_saved_builds_updated
 CREATE INDEX IF NOT EXISTS idx_saved_builds_platform
     ON saved_builds (platform_sku);
 
-COMMIT;
