@@ -400,6 +400,42 @@ try {
     `http200_glbs=${loadedGlbUrls.length}, data-loaded-glbs=${loadedGlbCount}, data-bounds-valid=${boundsValid}`
   );
 
+  // Scenario 1c: 3D Instrumentation Suite active (CoG, Tri budget, CAD callouts, toggles)
+  const instActive = await viewportEl.getAttribute("data-instrumentation");
+  const instHudText = (await page.locator("[data-testid='viewport-instrumentation-hud']").textContent()) ?? "";
+  const trisText = (await page.locator("[data-testid='hud-triangle-count']").textContent()) ?? "";
+  const calloutCount = await page.locator("[data-testid='cad-callout-overlay'] [data-callout-kind]").count();
+  const parsedTris = Number((trisText.match(/TRIS:\s*([\d,]+)/)?.[1] ?? "0").replace(/,/g, ""));
+
+  assert(
+    "scenario 1c: 3D instrumentation suite renders CoG telemetry, triangle counter, and projected CAD callouts",
+    instActive === "active" &&
+      instHudText.includes("CoG:") &&
+      instHudText.includes("Calipers:") &&
+      parsedTris > 100 &&
+      calloutCount >= 2,
+    `inst=${instActive}, tris=${parsedTris}, callouts=${calloutCount}, hud=${instHudText}`
+  );
+
+  // Scenario 1d: Toggle Operator Mannequin (Form), 3D Gizmo, and CAD Callouts cleanly
+  for (const [btnTestId, attrName] of [
+    ["toggle-operator-mannequin", "data-mannequin"],
+    ["toggle-3d-gizmo", "data-gizmo"],
+    ["toggle-cad-callouts", "data-callouts"],
+  ] as const) {
+    const toggleBtn = page.locator(`[data-testid='${btnTestId}']`);
+    const before = await viewportEl.getAttribute(attrName);
+    await toggleBtn.click();
+    const afterOff = await viewportEl.getAttribute(attrName);
+    await toggleBtn.click();
+    const afterOn = await viewportEl.getAttribute(attrName);
+    assert(
+      `scenario 1d: ${btnTestId} toggles ${attrName} cleanly`,
+      before === "on" && afterOff === "off" && afterOn === "on",
+      `${before} -> ${afterOff} -> ${afterOn}`
+    );
+  }
+
   // =========================================================================
   // Scenario 2: Multi-Zone Rig Stack
   // =========================================================================

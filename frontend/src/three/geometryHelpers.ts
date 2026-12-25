@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  CapsuleGeometry,
   CylinderGeometry,
   Group,
   Mesh,
@@ -48,10 +49,16 @@ function addPart(
   parent: Group,
   ctx: GeometryBuildContext,
   slot: AllowedMaterialSlot,
-  geometry: BoxGeometry | CylinderGeometry | SphereGeometry | TorusGeometry,
+  geometry:
+    | BoxGeometry
+    | CapsuleGeometry
+    | CylinderGeometry
+    | SphereGeometry
+    | TorusGeometry,
   position: [number, number, number],
   rotation: [number, number, number] = [0, 0, 0],
-  name?: string
+  name?: string,
+  scale?: [number, number, number]
 ): Mesh {
   const safeSlot = assertAllowedMaterialSlot(slot);
   const material = ctx.materials.getSlotMaterial({
@@ -65,6 +72,9 @@ function addPart(
   const mesh = new Mesh(geometry, material);
   mesh.position.set(position[0], position[1], position[2]);
   mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+  if (scale) {
+    mesh.scale.set(scale[0], scale[1], scale[2]);
+  }
   mesh.name = name ?? `${ctx.instanceId}_${safeSlot}`;
   mesh.userData = {
     instanceId: ctx.instanceId,
@@ -355,35 +365,60 @@ function buildBattleBelt(ctx: GeometryBuildContext): ArticulatedAssetResult {
   root.name = `asset_${ctx.instanceId}`;
   const empties = new Map<string, Group>();
 
-  const y = 0.16;
-  const rx = 0.175;
-  const rz = 0.125;
-  const h = 0.056;
+  const y = 0.148;
+  const rx = 0.168;
+  const rz = 0.114;
 
-  // Front, rear, left, right articulated belt panels
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.32, h, 0.024), [0, y, rz]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.32, h, 0.024), [0, y, -rz]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.024, h, 0.25), [-rx, y, 0]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.024, h, 0.25), [rx, y, 0]);
-
-  // Outer PALS webbing slats around perimeter
-  addPart(root, ctx, "webbing", new BoxGeometry(0.3, 0.022, 0.005), [0, y, rz + 0.014]);
-  addPart(root, ctx, "webbing", new BoxGeometry(0.3, 0.022, 0.005), [0, y, -rz - 0.014]);
-  addPart(root, ctx, "webbing", new BoxGeometry(0.005, 0.022, 0.23), [-rx - 0.014, y, 0]);
-  addPart(root, ctx, "webbing", new BoxGeometry(0.005, 0.022, 0.23), [rx + 0.014, y, 0]);
-
-  // Inner Velcro liner
-  addPart(root, ctx, "velcro", new BoxGeometry(0.28, h * 0.85, 0.004), [0, y, -rz + 0.013]);
-  // Cobra quick-release buckle at front center
-  addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.068, h * 0.92, 0.032), [0, y, rz + 0.012]);
+  // Contoured outer 2-piece gun belt ring wrapping Operator waist cleanly
+  addPart(
+    root,
+    ctx,
+    "fabric_main",
+    new TorusGeometry(1.0, 0.024, 10, 32),
+    [0, y, 0],
+    [Math.PI / 2, 0, 0],
+    undefined,
+    [rx, rz, 1.15]
+  );
+  // Inner hook/loop retention liner
+  addPart(
+    root,
+    ctx,
+    "velcro",
+    new TorusGeometry(1.0, 0.017, 8, 28),
+    [0, y, 0],
+    [Math.PI / 2, 0, 0],
+    undefined,
+    [rx - 0.01, rz - 0.01, 1.05]
+  );
+  // Laser-cut PALS belt slats around perimeter (front-left, front-right, sides, rear)
+  for (const angle of [0.42, 0.92, 1.57, 2.2, 2.72, Math.PI, -2.72, -2.2, -1.57, -0.92, -0.42]) {
+    const px = Math.sin(angle) * (rx + 0.008);
+    const pz = Math.cos(angle) * (rz + 0.008);
+    addPart(
+      root,
+      ctx,
+      "webbing",
+      new BoxGeometry(0.036, 0.022, 0.006),
+      [px, y, pz],
+      [0, angle, 0]
+    );
+  }
+  // Machined AustriAlpin Cobra quick-release buckle + D-ring at front center
+  addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.058, 0.046, 0.026), [0, y, rz + 0.012]);
+  for (const sx of [-0.034, 0.034]) {
+    addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.012, 0.032, 0.018), [sx, y, rz + 0.014]);
+  }
+  // Right-hip low-ride UBL drop-holster paddle reference
+  addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.014, 0.105, 0.048), [rx + 0.016, y - 0.04, 0.02]);
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));
-  empties.set("zone_front", createEmpty(root, "zone_front", [0, y, rz + 0.02]));
-  empties.set("zone_rear", createEmpty(root, "zone_rear", [0, y, -rz - 0.02], [0, Math.PI, 0]));
+  empties.set("zone_front", createEmpty(root, "zone_front", [0, y, rz + 0.022]));
+  empties.set("zone_rear", createEmpty(root, "zone_rear", [0, y, -rz - 0.022], [0, Math.PI, 0]));
   empties.set("zone_cummerbund_left", createEmpty(root, "zone_cummerbund_left", [-rx - 0.02, y, 0], [0, -Math.PI / 2, 0]));
   empties.set("zone_cummerbund_right", createEmpty(root, "zone_cummerbund_right", [rx + 0.02, y, 0], [0, Math.PI / 2, 0]));
 
-  return { root, empties, boundingSize: [0.38, 0.08, 0.28] };
+  return { root, empties, boundingSize: [0.38, 0.12, 0.27] };
 }
 
 function buildHelmet(ctx: GeometryBuildContext): ArticulatedAssetResult {
@@ -391,29 +426,78 @@ function buildHelmet(ctx: GeometryBuildContext): ArticulatedAssetResult {
   root.name = `asset_${ctx.instanceId}`;
   const empties = new Map<string, Group>();
 
-  const cy = 0.36;
-  // High-cut ballistic helmet dome
-  addPart(root, ctx, "hardware_polymer", new SphereGeometry(0.132, 20, 14), [0, cy, 0]);
-  // NVG shroud
-  addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.048, 0.056, 0.024), [0, cy + 0.015, 0.132]);
-  // ARC side rails
-  for (const sx of [-1, 1] as const) {
-    addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.014, 0.032, 0.16), [sx * 0.13, cy - 0.018, 0]);
-    addPart(root, ctx, "velcro", new BoxGeometry(0.008, 0.055, 0.095), [sx * 0.128, cy + 0.045, 0]);
+  const cy = 0.748;
+  // Sculpted high-cut Ops-Core FAST ballistic shell (clipped/proportioned over cranium)
+  addPart(
+    root,
+    ctx,
+    "fabric_main",
+    new SphereGeometry(0.124, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.64),
+    [0, cy - 0.01, -0.002],
+    [0, 0, 0],
+    undefined,
+    [0.94, 1.0, 1.06]
+  );
+  // Ballistic shell lower edge trim & nape skirt
+  addPart(
+    root,
+    ctx,
+    "hardware_polymer",
+    new BoxGeometry(0.165, 0.056, 0.055),
+    [0, cy - 0.042, -0.095]
+  );
+  // Machined Wilcox G24 NVG shroud + articulated dovetail bridge
+  addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.044, 0.052, 0.022), [0, cy + 0.024, 0.124]);
+  addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.058, 0.016, 0.038), [0, cy + 0.032, 0.145]);
+  // Dual-tube PVS-31 / DTNVS articulated optical tubes (stowed upward/forward tactical silhouette)
+  for (const sx of [-0.032, 0.032]) {
+    addPart(
+      root,
+      ctx,
+      "non_nir_electronics",
+      new CylinderGeometry(0.016, 0.015, 0.088, 12),
+      [sx, cy + 0.028, 0.168],
+      [Math.PI / 2 - 0.18, 0, 0]
+    );
   }
-  // Crown + rear Velcro loop fields
-  addPart(root, ctx, "velcro", new BoxGeometry(0.085, 0.012, 0.12), [0, cy + 0.128, 0]);
-  addPart(root, ctx, "velcro", new BoxGeometry(0.11, 0.065, 0.012), [0, cy - 0.01, -0.128]);
+  // ARC side rails + Peltor ComTac active headset ear cups
+  for (const sx of [-1, 1] as const) {
+    addPart(
+      root,
+      ctx,
+      "hardware_polymer",
+      new BoxGeometry(0.014, 0.028, 0.148),
+      [sx * 0.118, cy - 0.005, -0.004],
+      [0, 0, sx * -0.14]
+    );
+    // Ear-pro tactical headset cup below high-cut arch
+    addPart(
+      root,
+      ctx,
+      "hardware_polymer",
+      new CapsuleGeometry(0.026, 0.028, 6, 12),
+      [sx * 0.106, cy - 0.068, -0.008],
+      [0, 0, sx * 0.08],
+      undefined,
+      [0.65, 1.0, 0.88]
+    );
+    addPart(root, ctx, "velcro", new BoxGeometry(0.007, 0.048, 0.088), [sx * 0.114, cy + 0.046, -0.004]);
+  }
+  // Crown Velcro loop field + rear Hel-Star IR strobe pod + counterweight pouch
+  addPart(root, ctx, "velcro", new BoxGeometry(0.075, 0.01, 0.11), [0, cy + 0.116, -0.008]);
+  addPart(root, ctx, "non_nir_electronics", new BoxGeometry(0.032, 0.018, 0.052), [0, cy + 0.122, -0.012]);
+  addPart(root, ctx, "fabric_main", new BoxGeometry(0.088, 0.052, 0.036), [0, cy - 0.036, -0.132]);
+  addPart(root, ctx, "velcro", new BoxGeometry(0.076, 0.038, 0.004), [0, cy - 0.036, -0.152]);
   // Chinstrap retention webbing
-  addPart(root, ctx, "webbing", new BoxGeometry(0.24, 0.016, 0.02), [0, cy - 0.11, 0.02]);
+  addPart(root, ctx, "webbing", new BoxGeometry(0.18, 0.014, 0.018), [0, cy - 0.105, 0.024]);
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));
-  empties.set("zone_front", createEmpty(root, "zone_front", [0, cy + 0.015, 0.148]));
-  empties.set("zone_rear", createEmpty(root, "zone_rear", [0, cy - 0.01, -0.14], [0, Math.PI, 0]));
-  empties.set("zone_cummerbund_left", createEmpty(root, "zone_cummerbund_left", [-0.14, cy + 0.02, 0], [0, -Math.PI / 2, 0]));
-  empties.set("zone_cummerbund_right", createEmpty(root, "zone_cummerbund_right", [0.14, cy + 0.02, 0], [0, Math.PI / 2, 0]));
+  empties.set("zone_front", createEmpty(root, "zone_front", [0, cy + 0.024, 0.155]));
+  empties.set("zone_rear", createEmpty(root, "zone_rear", [0, cy - 0.036, -0.158], [0, Math.PI, 0]));
+  empties.set("zone_cummerbund_left", createEmpty(root, "zone_cummerbund_left", [-0.13, cy + 0.015, 0], [0, -Math.PI / 2, 0]));
+  empties.set("zone_cummerbund_right", createEmpty(root, "zone_cummerbund_right", [0.13, cy + 0.015, 0], [0, Math.PI / 2, 0]));
 
-  return { root, empties, boundingSize: [0.28, 0.28, 0.28] };
+  return { root, empties, boundingSize: [0.27, 0.28, 0.31] };
 }
 
 function buildPackOrBayCase(ctx: GeometryBuildContext, isRoot: boolean): ArticulatedAssetResult {
@@ -424,42 +508,43 @@ function buildPackOrBayCase(ctx: GeometryBuildContext, isRoot: boolean): Articul
   const ext = ctx.externalDimsMm;
   const bay = ctx.internalBayMm;
 
-  const w = ext ? Math.max(0.12, ext.width_mm / 1000) : isRoot ? 0.27 : 0.145;
-  const h = ext ? Math.max(0.14, ext.length_mm / 1000) : isRoot ? 0.36 : 0.22;
-  const d = ext ? Math.max(0.06, ext.height_mm / 1000) : isRoot ? 0.14 : 0.095;
-  const cy = isRoot ? 0.34 : 0;
-  const cz = isRoot ? 0 : d * 0.5;
+  const w = ext ? Math.max(0.12, ext.width_mm / 1000) : isRoot ? 0.255 : 0.15;
+  const h = ext ? Math.max(0.14, ext.length_mm / 1000) : isRoot ? 0.34 : 0.215;
+  const d = ext ? Math.max(0.06, ext.height_mm / 1000) : isRoot ? 0.125 : 0.095;
+  const cy = isRoot ? 0.345 : 0;
+  // Dorsal packs sit cleanly behind torso/rear platebag; bay cases sit forward from parent zone empty
+  const cz = isRoot ? -0.175 : d * 0.5;
 
-  // Structured Cordura shell (slightly open outer walls if bay case so stowed sUAS reads cleanly)
-  addPart(root, ctx, "fabric_main", new BoxGeometry(w, h, d * 0.28), [0, cy, cz - d * 0.34]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.014, h, d), [-w * 0.48, cy, cz]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.014, h, d), [w * 0.48, cy, cz]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(w, 0.014, d), [0, cy + h * 0.48, cz]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(w, 0.014, d), [0, cy - h * 0.48, cz]);
-
-  // Compression webbing straps + side-release buckles
-  for (const sy of [-h * 0.25, h * 0.25]) {
-    addPart(root, ctx, "webbing", new BoxGeometry(w * 1.03, 0.02, 0.01), [0, cy + sy, cz + d * 0.48]);
-    addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.026, 0.026, 0.016), [0, cy + sy, cz + d * 0.5]);
+  // Molded CURV rear panel + recessed open-bay perimeter ribs
+  addPart(root, ctx, "fabric_main", new BoxGeometry(w, h, d * 0.32), [0, cy, cz - d * 0.3]);
+  addPart(root, ctx, "fabric_main", new BoxGeometry(w * 0.94, h * 0.92, d * 0.48), [0, cy, cz + d * 0.18]);
+  // Rigid CURV bezel corners
+  for (const sx of [-w * 0.47, w * 0.47]) {
+    addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.016, h * 0.96, d * 0.94), [sx, cy, cz]);
   }
-  addPart(root, ctx, "velcro", new BoxGeometry(w * 0.55, 0.036, 0.004), [0, cy + h * 0.35, cz + d * 0.5 + 0.002]);
+  for (const sy of [-h * 0.46, h * 0.46]) {
+    addPart(root, ctx, "hardware_polymer", new BoxGeometry(w * 0.96, 0.016, d * 0.94), [0, cy + sy, cz]);
+  }
+  // Compression webbing straps + ITW side-release buckles
+  for (const sy of [-h * 0.24, h * 0.24]) {
+    addPart(root, ctx, "webbing", new BoxGeometry(w * 1.03, 0.02, 0.01), [0, cy + sy, cz + d * 0.48]);
+    addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.028, 0.026, 0.016), [0, cy + sy, cz + d * 0.5]);
+  }
+  addPart(root, ctx, "velcro", new BoxGeometry(w * 0.58, 0.038, 0.005), [0, cy + h * 0.34, cz + d * 0.5 + 0.003]);
+  // Top drag handle
+  addPart(root, ctx, "webbing", new CapsuleGeometry(0.008, w * 0.34, 4, 8), [0, cy + h * 0.51, cz], [0, 0, Math.PI / 2]);
 
   if (isRoot) {
-    // Pack shoulder straps
-    for (const sx of [-0.085, 0.085]) {
-      addPart(root, ctx, "webbing", new BoxGeometry(0.045, 0.28, 0.014), [sx, cy + 0.04, cz - d * 0.5 - 0.012]);
+    for (const sx of [-0.088, 0.088]) {
+      addPart(root, ctx, "webbing", new BoxGeometry(0.044, 0.27, 0.014), [sx, cy + 0.04, cz + d * 0.5 + 0.018]);
     }
-    empties.set("zone_front", createEmpty(root, "zone_front", [0, cy, cz + d * 0.5 + 0.008]));
-    empties.set("zone_rear", createEmpty(root, "zone_rear", [0, cy, cz - d * 0.5 - 0.008], [0, Math.PI, 0]));
+    empties.set("zone_front", createEmpty(root, "zone_front", [0, cy, cz + d * 0.5 + 0.01]));
+    empties.set("zone_rear", createEmpty(root, "zone_rear", [0, cy, cz - d * 0.5 - 0.01], [0, Math.PI, 0]));
   }
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));
-  empties.set(
-    "sock_internal_bay",
-    createEmpty(root, "sock_internal_bay", [0, cy, cz])
-  );
+  empties.set("sock_internal_bay", createEmpty(root, "sock_internal_bay", [0, cy, cz + (isRoot ? 0 : 0.005)]));
 
-  // If bay size exists without external dims, ensure bounds cover bay
   const bw = bay ? Math.max(w, bay.width_mm / 1000) : w;
   const bh = bay ? Math.max(h, bay.length_mm / 1000) : h;
   const bd = bay ? Math.max(d, bay.height_mm / 1000) : d;
@@ -472,16 +557,16 @@ function buildPlacard(ctx: GeometryBuildContext): ArticulatedAssetResult {
   const empties = new Map<string, Group>();
 
   const w = 0.232;
-  const h = 0.135;
-  const d = 0.046;
+  const h = 0.132;
+  const d = 0.044;
 
   addPart(root, ctx, "fabric_main", new BoxGeometry(w, h, d), [0, 0, d * 0.5]);
-  // 3 KYWI mag insert cells + polymer lips
-  for (const sx of [-0.072, 0, 0.072]) {
+  for (const sx of [-0.074, 0, 0.074]) {
     addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.062, 0.022, 0.028), [sx, h * 0.44, d * 0.52]);
+    // Seated 5.56 curved mag silhouette
+    addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.056, 0.062, 0.022), [sx, h * 0.5 + 0.022, d * 0.52], [-0.05, 0, 0]);
     addPart(root, ctx, "webbing", new BoxGeometry(0.06, 0.018, 0.005), [sx, 0, d + 0.003]);
   }
-  // Upper SwiftClip male buckles + rear Velcro backing
   for (const sx of [-0.088, 0.088]) {
     addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.024, 0.028, 0.012), [sx, h * 0.5 + 0.014, d * 0.35]);
   }
@@ -490,9 +575,9 @@ function buildPlacard(ctx: GeometryBuildContext): ArticulatedAssetResult {
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));
   empties.set("zone_placard_front", createEmpty(root, "zone_placard_front", [0, 0, d + 0.008]));
-  empties.set("sock_mag_1", createEmpty(root, "sock_mag_1", [-0.072, h * 0.5, d * 0.5]));
+  empties.set("sock_mag_1", createEmpty(root, "sock_mag_1", [-0.074, h * 0.5, d * 0.5]));
   empties.set("sock_mag_2", createEmpty(root, "sock_mag_2", [0, h * 0.5, d * 0.5]));
-  empties.set("sock_mag_3", createEmpty(root, "sock_mag_3", [0.072, h * 0.5, d * 0.5]));
+  empties.set("sock_mag_3", createEmpty(root, "sock_mag_3", [0.074, h * 0.5, d * 0.5]));
 
   return { root, empties, boundingSize: [w, h, d] };
 }
@@ -507,13 +592,11 @@ function buildBackPanel(ctx: GeometryBuildContext): ArticulatedAssetResult {
   const d = 0.052;
 
   addPart(root, ctx, "fabric_main", new BoxGeometry(w, h, d * 0.65), [0, 0, d * 0.32]);
-  // 3 stacked banger/GP flap pockets
   for (let i = 0; i < 3; i++) {
     const py = 0.088 - i * 0.088;
     addPart(root, ctx, "fabric_main", new BoxGeometry(w * 0.86, 0.072, d * 0.45), [0, py, d * 0.72]);
     addPart(root, ctx, "webbing", new BoxGeometry(0.028, 0.058, 0.008), [0, py, d * 0.96]);
   }
-  // YKK side zipper strips + Velcro ID field
   for (const sx of [-w * 0.49, w * 0.49]) {
     addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.01, h * 0.92, 0.01), [sx, 0, 0.005]);
   }
@@ -536,31 +619,31 @@ function buildPalsPouch(ctx: GeometryBuildContext): ArticulatedAssetResult {
   const h = rows * PALS_CELL_PITCH_M * 0.94;
   const isRigid = ctx.skuId.includes("taco") || ctx.skuId.includes("holster");
   const isIfak = ctx.skuId.includes("trauma") || ctx.skuId.includes("ifak");
-  const d = isIfak ? 0.054 : isRigid ? 0.042 : 0.044;
+  const d = isIfak ? 0.048 : isRigid ? 0.04 : 0.044;
 
-  // Main body
-  addPart(root, ctx, "fabric_main", new BoxGeometry(w, h, d), [0, 0, d * 0.5]);
-  // Rear MOLLE straps
-  addPart(root, ctx, "webbing", new BoxGeometry(w * 0.85, h * 0.86, 0.005), [0, 0, 0.002]);
+  // Contoured capsule-edged main pouch shell + MOLLE backer
+  addPart(root, ctx, "fabric_main", new BoxGeometry(w * 0.94, h * 0.94, d * 0.88), [0, 0, d * 0.48]);
+  addPart(root, ctx, "fabric_main", new CapsuleGeometry(d * 0.36, Math.max(0.01, h - d * 0.72), 4, 10), [0, 0, d * 0.48], [0, 0, 0], undefined, [w / (d * 0.72), 1, 0.8]);
+  addPart(root, ctx, "webbing", new BoxGeometry(w * 0.86, h * 0.86, 0.005), [0, 0, 0.002]);
 
   if (isRigid) {
-    // Injection-molded polymer side brackets & shock-cord weave
+    // Injection-molded HSGI polymer side brackets, shock-cord weave & seated 5.56 mag
     for (const sx of [-w * 0.46, w * 0.46]) {
       addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.01, h * 0.92, d * 0.92), [sx, 0, d * 0.5]);
     }
-    for (const sy of [-h * 0.25, 0, h * 0.25]) {
-      addPart(root, ctx, "webbing", new BoxGeometry(w * 1.04, 0.007, 0.008), [0, sy, d + 0.003]);
+    for (const sy of [-h * 0.28, 0, h * 0.28]) {
+      addPart(root, ctx, "webbing", new BoxGeometry(w * 1.05, 0.006, 0.008), [0, sy, d + 0.003]);
     }
+    addPart(root, ctx, "hardware_polymer", new BoxGeometry(w * 0.72, 0.056, d * 0.54), [0, h * 0.45, d * 0.5], [-0.06, 0, 0]);
   } else if (isIfak) {
-    // Pull-out medical sled + cross badge
-    addPart(root, ctx, "velcro", new BoxGeometry(0.032, 0.032, 0.005), [0, 0, d + 0.003]);
-    addPart(root, ctx, "webbing", new BoxGeometry(0.022, 0.007, 0.007), [0, 0, d + 0.005]);
-    addPart(root, ctx, "webbing", new BoxGeometry(0.007, 0.022, 0.007), [0, 0, d + 0.005]);
+    // BFG Micro Trauma NOW! horizontal roll sleeve + Hypalon pull handles + med cross
+    addPart(root, ctx, "velcro", new BoxGeometry(0.036, 0.036, 0.005), [0, 0, d + 0.003]);
+    addPart(root, ctx, "webbing", new BoxGeometry(0.024, 0.007, 0.007), [0, 0, d + 0.005]);
+    addPart(root, ctx, "webbing", new BoxGeometry(0.007, 0.024, 0.007), [0, 0, d + 0.005]);
     for (const sx of [-w * 0.52, w * 0.52]) {
-      addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.008, 0.024, 0.016), [sx, 0, d * 0.5]);
+      addPart(root, ctx, "hardware_polymer", new CapsuleGeometry(0.007, 0.016, 4, 8), [sx, 0, d * 0.5]);
     }
   } else {
-    // Retention flap / Kydex lip
     addPart(root, ctx, "hardware_polymer", new BoxGeometry(w * 0.84, 0.016, d * 0.72), [0, h * 0.44, d * 0.52]);
     addPart(root, ctx, "velcro", new BoxGeometry(w * 0.6, 0.024, 0.004), [0, -h * 0.18, d + 0.002]);
   }
@@ -577,18 +660,18 @@ function buildNirWrap(ctx: GeometryBuildContext): ArticulatedAssetResult {
   root.name = `asset_${ctx.instanceId}`;
   const empties = new Map<string, Group>();
 
-  // Wraps around parent RequiresWrap item (e.g. HSGI TACO or micro quad)
-  const w = 0.056;
-  const h = 0.068;
-  const d = 0.052;
+  const w = 0.06;
+  const h = 0.072;
+  const d = 0.056;
 
   addPart(root, ctx, "fabric_main", new BoxGeometry(w, h, 0.006), [0, 0, d * 0.5 + 0.004]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.006, h, d + 0.008), [-w * 0.5 - 0.002, 0, 0]);
-  addPart(root, ctx, "fabric_main", new BoxGeometry(0.006, h, d + 0.008), [w * 0.5 + 0.002, 0, 0]);
+  addPart(root, ctx, "fabric_main", new BoxGeometry(0.006, h, d + 0.01), [-w * 0.5 - 0.002, 0, 0]);
+  addPart(root, ctx, "fabric_main", new BoxGeometry(0.006, h, d + 0.01), [w * 0.5 + 0.002, 0, 0]);
+  addPart(root, ctx, "webbing", new BoxGeometry(w * 1.04, 0.014, 0.006), [0, h * 0.34, d * 0.5 + 0.008]);
   addPart(root, ctx, "velcro", new BoxGeometry(w * 0.9, 0.018, 0.005), [0, 0, d * 0.5 + 0.008]);
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));
-  return { root, empties, boundingSize: [w + 0.01, h, d + 0.014] };
+  return { root, empties, boundingSize: [w + 0.01, h, d + 0.016] };
 }
 
 function buildAdapter(ctx: GeometryBuildContext): ArticulatedAssetResult {
@@ -617,13 +700,23 @@ function buildSuasAirframe(ctx: GeometryBuildContext): ArticulatedAssetResult {
   const empties = new Map<string, Group>();
 
   const dims = ctx.foldedDimsMm ?? ctx.externalDimsMm;
-  const w = dims ? dims.width_mm / 1000 : 0.10;
+  const w = dims ? dims.width_mm / 1000 : 0.1;
   const h = dims ? dims.length_mm / 1000 : 0.19;
   const d = dims ? dims.height_mm / 1000 : 0.065;
 
-  // Central NDAA quad fuselage
-  addPart(root, ctx, "hardware_polymer", new BoxGeometry(w * 0.54, h * 0.72, d * 0.66), [0, 0, 0]);
-  // 4 folded rotor arms
+  // Aerodynamic carbon-composite central NDAA quad fuselage + GPS dome
+  addPart(
+    root,
+    ctx,
+    "hardware_polymer",
+    new CapsuleGeometry(w * 0.24, Math.max(0.02, h * 0.52), 6, 12),
+    [0, 0, 0],
+    [0, 0, 0],
+    undefined,
+    [1.0, 1.0, 0.62]
+  );
+  addPart(root, ctx, "non_nir_electronics", new CylinderGeometry(0.015, 0.017, 0.008, 12), [0, -h * 0.12, d * 0.34], [Math.PI / 2, 0, 0]);
+  // 4 folded rotor arms + brushless motor bells + folded carbon blades
   for (const sx of [-1, 1] as const) {
     for (const sy of [-1, 1] as const) {
       addPart(
@@ -634,26 +727,19 @@ function buildSuasAirframe(ctx: GeometryBuildContext): ArticulatedAssetResult {
         [sx * w * 0.34, sy * h * 0.24, 0],
         [0, 0, sx * sy * 0.12]
       );
-      // Motor bell + folded rotor disc
       addPart(
         root,
         ctx,
         "non_nir_electronics",
-        new CylinderGeometry(0.012, 0.012, 0.014, 12),
-        [sx * w * 0.39, sy * h * 0.41, 0.012],
+        new CylinderGeometry(0.012, 0.012, 0.015, 14),
+        [sx * w * 0.39, sy * h * 0.41, 0.014],
         [Math.PI / 2, 0, 0]
       );
-      addPart(
-        root,
-        ctx,
-        "hardware_polymer",
-        new BoxGeometry(0.01, 0.056, 0.003),
-        [sx * w * 0.39, sy * h * 0.34, 0.02]
-      );
+      addPart(root, ctx, "hardware_polymer", new BoxGeometry(0.01, 0.056, 0.003), [sx * w * 0.39, sy * h * 0.34, 0.022]);
     }
   }
-  // Front EO/IR gimbal camera dome (Non-NIR optics)
-  addPart(root, ctx, "non_nir_electronics", new SphereGeometry(0.016, 12, 10), [0, h * 0.38, -0.006]);
+  // Dual-sensor EO/IR stabilizer gimbal dome (Non-NIR optics)
+  addPart(root, ctx, "non_nir_electronics", new SphereGeometry(0.018, 14, 10), [0, h * 0.38, -0.004]);
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));
   empties.set("zone_wrap", createEmpty(root, "zone_wrap", [0, 0, 0]));
@@ -673,21 +759,11 @@ function buildSuasController(ctx: GeometryBuildContext): ArticulatedAssetResult 
   const h = dims ? Math.min(0.18, dims.length_mm / 1000) : 0.145;
   const d = dims ? dims.height_mm / 1000 : 0.032;
 
-  // Ruggedized bumper chassis + tactical EUD display
   addPart(root, ctx, "hardware_polymer", new BoxGeometry(w, h, d), [0, 0, d * 0.5]);
   addPart(root, ctx, "non_nir_electronics", new BoxGeometry(w * 0.82, h * 0.68, 0.006), [0, h * 0.06, d + 0.002]);
-  // Dual thumbsticks
   for (const sx of [-w * 0.24, w * 0.24]) {
-    addPart(
-      root,
-      ctx,
-      "hardware_polymer",
-      new CylinderGeometry(0.009, 0.009, 0.014, 10),
-      [sx, -h * 0.34, d + 0.007],
-      [Math.PI / 2, 0, 0]
-    );
+    addPart(root, ctx, "hardware_polymer", new CylinderGeometry(0.009, 0.009, 0.014, 10), [sx, -h * 0.34, d + 0.007], [Math.PI / 2, 0, 0]);
   }
-  // SMA whip antenna
   addPart(root, ctx, "non_nir_electronics", new CylinderGeometry(0.004, 0.005, 0.075, 8), [w * 0.36, h * 0.5 + 0.035, d * 0.5]);
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));
@@ -710,7 +786,6 @@ function buildSuasBattery(ctx: GeometryBuildContext): ArticulatedAssetResult {
   addPart(root, ctx, "non_nir_electronics", new BoxGeometry(w, h, d), [0, 0, d * 0.5]);
   addPart(root, ctx, "hardware_polymer", new BoxGeometry(w * 1.04, 0.014, d * 1.04), [0, h * 0.44, d * 0.5]);
   addPart(root, ctx, "hardware_polymer", new BoxGeometry(w * 1.04, 0.014, d * 1.04), [0, -h * 0.44, d * 0.5]);
-  // XT60 output connector block
   addPart(root, ctx, "non_nir_electronics", new BoxGeometry(0.018, 0.016, 0.014), [0, h * 0.52, d * 0.5]);
 
   empties.set("zone_mount", createEmpty(root, "zone_mount", [0, 0, 0]));

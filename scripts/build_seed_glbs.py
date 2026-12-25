@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Deterministic Spec 05 seed .glb generator (Python stdlib only).
+"""Deterministic Operator-grade Spec 05 seed .glb generator (Python stdlib only).
 
 Reads `crates/data-ingest/data/catalog_skus.csv` and
 `crates/data-ingest/data/asset_3d_manifest.csv` directly as the Single Source
 of Truth (SSOT) and writes dimensionally scaled (meters, Y-up, +Z forward)
-multi-part `.glb` seed meshes for every `render_ready=TRUE` SKU.
+multi-part, ergonomically contoured `.glb` meshes for every `render_ready=TRUE`
+SKU.
 
-Each generated asset:
-  * Uses distinct multi-part tactical sub-geometry per category (no bare boxes).
+Design highlights:
+  * Ergonomic chest/torso curvature on plate carriers, chest rigs, and back
+    panels (not flat boxes), arched shoulder straps + Hypalon pads, 3-band
+    skeletal/MOLLE cummerbunds with rear shock-cord & quick-release buckles.
+  * Sculpted magazine pouches & placards with beveled Cordura sleeves, tapered
+    KYWI polymer retention lips, and seated 5.56/9mm magazines.
   * Emits ONLY the subset of the 5 allowed Spec 05 material slots declared in
     `required_material_slots` (`fabric_main`, `webbing`, `velcro`,
-    `hardware_polymer`, `non_nir_electronics`), with clean normals and UVs.
+    `hardware_polymer`, `non_nir_electronics`), with smooth/clean normals & UVs.
   * Emits every SSOT-declared `zone_*`, `sock_*`, and `port_*` node as an
     accurately positioned glTF Empty node on the corresponding mounting surface.
   * Stays well under Spec 05 triangle budgets (<= 25,000 tris for carriers /
@@ -44,15 +49,14 @@ ALLOWED_MATERIAL_SLOTS = (
     "non_nir_electronics",
 )
 
-# Neutral Spec 05 base material defaults (runtime colorways/TSL override tints).
 MATERIAL_PBR_DEFAULTS: Dict[str, dict] = {
     "fabric_main": {
-        "baseColorFactor": [0.32, 0.31, 0.24, 1.0],
+        "baseColorFactor": [0.33, 0.31, 0.24, 1.0],
         "metallicFactor": 0.0,
         "roughnessFactor": 0.88,
     },
     "webbing": {
-        "baseColorFactor": [0.36, 0.34, 0.26, 1.0],
+        "baseColorFactor": [0.37, 0.34, 0.26, 1.0],
         "metallicFactor": 0.0,
         "roughnessFactor": 0.82,
     },
@@ -62,8 +66,8 @@ MATERIAL_PBR_DEFAULTS: Dict[str, dict] = {
         "roughnessFactor": 0.95,
     },
     "hardware_polymer": {
-        "baseColorFactor": [0.14, 0.14, 0.13, 1.0],
-        "metallicFactor": 0.05,
+        "baseColorFactor": [0.15, 0.15, 0.14, 1.0],
+        "metallicFactor": 0.06,
         "roughnessFactor": 0.42,
     },
     "non_nir_electronics": {
@@ -100,12 +104,7 @@ def split_list(cell: Optional[str]) -> List[str]:
     raw = cell.strip()
     if not raw:
         return []
-    tokens: List[str] = []
-    for part in raw.replace("|", ";").split(";"):
-        t = part.strip()
-        if t:
-            tokens.append(t)
-    return tokens
+    return [p.strip() for p in raw.replace("|", ";").split(";") if p.strip()]
 
 
 def tri_budget_for_category(category: str) -> Optional[int]:
@@ -114,6 +113,13 @@ def tri_budget_for_category(category: str) -> Optional[int]:
     if category in CATEGORY_BUDGET_8K:
         return 8_000
     return None
+
+
+def _norm3(x: float, y: float, z: float) -> Tuple[float, float, float]:
+    l = math.sqrt(x * x + y * y + z * z)
+    if l < 1e-9:
+        return (0.0, 0.0, 1.0)
+    return (x / l, y / l, z / l)
 
 
 @dataclass
@@ -140,17 +146,9 @@ class MeshPart:
         p3: Tuple[float, float, float],
         uv_scale: Tuple[float, float] = (1.0, 1.0),
     ) -> None:
-        """Append a counter-clockwise quad (p0->p1->p2->p3) as 2 triangles."""
         ux, uy, uz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
         vx, vy, vz = p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2]
-        nx = uy * vz - uz * vy
-        ny = uz * vx - ux * vz
-        nz = ux * vy - uy * vx
-        nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
-        if nlen > 1e-9:
-            nx, ny, nz = nx / nlen, ny / nlen, nz / nlen
-        else:
-            nx, ny, nz = 0.0, 0.0, 1.0
+        nx, ny, nz = _norm3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
 
         base = self.vertex_count()
         su, sv = uv_scale
@@ -170,108 +168,262 @@ class MeshPart:
         sx: float,
         sy: float,
         sz: float,
+        rot_x: float = 0.0,
+        rot_y: float = 0.0,
+        rot_z: float = 0.0,
     ) -> None:
-        """Append an axis-aligned rectangular prism centered at (cx, cy, cz)."""
+        """Append an oriented rectangular prism centered at (cx, cy, cz)."""
         hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
-        x0, x1 = cx - hx, cx + hx
-        y0, y1 = cy - hy, cy + hy
-        z0, z1 = cz - hz, cz + hz
+        corners = [
+            (-hx, -hy, hz),
+            (hx, -hy, hz),
+            (hx, hy, hz),
+            (-hx, hy, hz),
+            (-hx, -hy, -hz),
+            (hx, -hy, -hz),
+            (hx, hy, -hz),
+            (-hx, hy, -hz),
+        ]
+        cx_r, sx_r = math.cos(rot_x), math.sin(rot_x)
+        cy_r, sy_r = math.cos(rot_y), math.sin(rot_y)
+        cz_r, sz_r = math.cos(rot_z), math.sin(rot_z)
 
-        # +Z front, -Z back, +X right, -X left, +Y top, -Y bottom
-        self.append_quad((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))
-        self.append_quad((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0))
-        self.append_quad((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1))
-        self.append_quad((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0))
-        self.append_quad((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0))
-        self.append_quad((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1))
+        xformed: List[Tuple[float, float, float]] = []
+        for x, y, z in corners:
+            if rot_x != 0.0:
+                y, z = y * cx_r - z * sx_r, y * sx_r + z * cx_r
+            if rot_y != 0.0:
+                x, z = x * cy_r + z * sy_r, -x * sy_r + z * cy_r
+            if rot_z != 0.0:
+                x, y = x * cz_r - y * sz_r, x * sz_r + y * cz_r
+            xformed.append((cx + x, cy + y, cz + z))
 
-    def append_extruded_polygon_z(
+        p0, p1, p2, p3, p4, p5, p6, p7 = xformed
+        self.append_quad(p0, p1, p2, p3)  # +Z
+        self.append_quad(p5, p4, p7, p6)  # -Z
+        self.append_quad(p1, p5, p6, p2)  # +X
+        self.append_quad(p4, p0, p3, p7)  # -X
+        self.append_quad(p3, p2, p6, p7)  # +Y
+        self.append_quad(p4, p5, p1, p0)  # -Y
+
+    def append_curved_loft(
         self,
-        profile_xy: Sequence[Tuple[float, float]],
-        cz: float,
-        depth: float,
-        bevel_inset: float = 0.0,
-        bevel_depth: float = 0.0,
-        offset_xy: Tuple[float, float] = (0.0, 0.0),
+        ring_profiles: Sequence[Tuple[Sequence[Tuple[float, float, float]], Tuple[float, float, float]]],
     ) -> None:
-        """Extrude a CCW 2D XY polygon along Z with optional front/rear bevel."""
-        ox, oy = offset_xy
-        pts = [(x + ox, y + oy) for (x, y) in profile_xy]
-        n = len(pts)
-        if n < 3:
+        """Loft a closed tube/shell through a sequence of 3D rings with centers."""
+        if len(ring_profiles) < 2:
             return
-
-        hz = depth * 0.5
-        z_back = cz - hz
-        z_front = cz + hz
-
-        if bevel_inset > 0.0 and bevel_depth > 0.0 and depth > 2.0 * bevel_depth:
-            # Compute centroid for clean inward bevel inset.
-            mx = sum(p[0] for p in pts) / n
-            my = sum(p[1] for p in pts) / n
-            inner_pts = []
-            for px, py in pts:
-                dx, dy = px - mx, py - my
-                dist = math.hypot(dx, dy)
-                scale = max(0.25, (dist - bevel_inset) / dist) if dist > 1e-6 else 1.0
-                inner_pts.append((mx + dx * scale, my + dy * scale))
-            zb_outer = z_back + bevel_depth
-            zf_outer = z_front - bevel_depth
-            rings = [
-                (z_back, inner_pts),
-                (zb_outer, pts),
-                (zf_outer, pts),
-                (z_front, inner_pts),
-            ]
-        else:
-            rings = [(z_back, pts), (z_front, pts)]
-
-        # Side walls between consecutive rings
-        for r_idx in range(len(rings) - 1):
-            za, pa = rings[r_idx]
-            zb, pb = rings[r_idx + 1]
+        n = len(ring_profiles[0][0])
+        for r_idx in range(len(ring_profiles) - 1):
+            ra = ring_profiles[r_idx][0]
+            rb = ring_profiles[r_idx + 1][0]
             for i in range(n):
                 j = (i + 1) % n
-                self.append_quad(
-                    (pa[i][0], pa[i][1], za),
-                    (pa[j][0], pa[j][1], za),
-                    (pb[j][0], pb[j][1], zb),
-                    (pb[i][0], pb[i][1], zb),
-                )
+                self.append_quad(ra[i], ra[j], rb[j], rb[i])
 
-        # Front (+Z) cap fan
-        zf, pf = rings[-1]
-        cx_f = sum(p[0] for p in pf) / n
-        cy_f = sum(p[1] for p in pf) / n
-        c_idx_f = self.vertex_count()
-        self.positions.extend((round(cx_f, 6), round(cy_f, 6), round(zf, 6)))
-        self.normals.extend((0.0, 0.0, 1.0))
+        # Start cap
+        pts_a, ca = ring_profiles[0]
+        c_idx_a = self.vertex_count()
+        nx_a, ny_a, nz_a = _norm3(
+            ca[0] - ring_profiles[1][1][0],
+            ca[1] - ring_profiles[1][1][1],
+            ca[2] - ring_profiles[1][1][2],
+        )
+        self.positions.extend((round(ca[0], 6), round(ca[1], 6), round(ca[2], 6)))
+        self.normals.extend((round(nx_a, 6), round(ny_a, 6), round(nz_a, 6)))
         self.uvs.extend((0.5, 0.5))
-        ring_base_f = self.vertex_count()
-        for px, py in pf:
-            self.positions.extend((round(px, 6), round(py, 6), round(zf, 6)))
-            self.normals.extend((0.0, 0.0, 1.0))
-            self.uvs.extend((round(0.5 + (px - cx_f) * 2.0, 6), round(0.5 + (py - cy_f) * 2.0, 6)))
+        ring_base_a = self.vertex_count()
+        for px, py, pz in pts_a:
+            self.positions.extend((round(px, 6), round(py, 6), round(pz, 6)))
+            self.normals.extend((round(nx_a, 6), round(ny_a, 6), round(nz_a, 6)))
+            self.uvs.extend((0.5, 0.5))
         for i in range(n):
             j = (i + 1) % n
-            self.indices.extend((c_idx_f, ring_base_f + i, ring_base_f + j))
+            self.indices.extend((c_idx_a, ring_base_a + j, ring_base_a + i))
 
-        # Back (-Z) cap fan (reversed winding)
-        zb, pb = rings[0]
-        cx_b = sum(p[0] for p in pb) / n
-        cy_b = sum(p[1] for p in pb) / n
+        # End cap
+        pts_b, cb = ring_profiles[-1]
         c_idx_b = self.vertex_count()
-        self.positions.extend((round(cx_b, 6), round(cy_b, 6), round(zb, 6)))
-        self.normals.extend((0.0, 0.0, -1.0))
+        nx_b, ny_b, nz_b = _norm3(
+            cb[0] - ring_profiles[-2][1][0],
+            cb[1] - ring_profiles[-2][1][1],
+            cb[2] - ring_profiles[-2][1][2],
+        )
+        self.positions.extend((round(cb[0], 6), round(cb[1], 6), round(cb[2], 6)))
+        self.normals.extend((round(nx_b, 6), round(ny_b, 6), round(nz_b, 6)))
         self.uvs.extend((0.5, 0.5))
         ring_base_b = self.vertex_count()
-        for px, py in pb:
-            self.positions.extend((round(px, 6), round(py, 6), round(zb, 6)))
-            self.normals.extend((0.0, 0.0, -1.0))
-            self.uvs.extend((round(0.5 + (px - cx_b) * 2.0, 6), round(0.5 + (py - cy_b) * 2.0, 6)))
+        for px, py, pz in pts_b:
+            self.positions.extend((round(px, 6), round(py, 6), round(pz, 6)))
+            self.normals.extend((round(nx_b, 6), round(ny_b, 6), round(nz_b, 6)))
+            self.uvs.extend((0.5, 0.5))
         for i in range(n):
             j = (i + 1) % n
-            self.indices.extend((c_idx_b, ring_base_b + j, ring_base_b + i))
+            self.indices.extend((c_idx_b, ring_base_b + i, ring_base_b + j))
+
+    def append_curved_sapi_platebag(
+        self,
+        width: float,
+        height: float,
+        depth: float,
+        cz: float,
+        z_sign: float,
+        torso_curve_r: float = 0.24,
+        cy: float = 0.0,
+    ) -> None:
+        """Build a multi-slice contoured SAPI platebag with convex chest curve & perimeter welt."""
+        # Construct 6 horizontal slices from bottom to top, each curved in X-Z around torso
+        slices = 7
+        x_segs = 6
+        hw = width * 0.5
+        hh = height * 0.5
+
+        def bag_width_at_y(t: float) -> float:
+            # t in [0, 1] bottom -> top: SAPI shooter's cut narrows smoothly near top
+            if t > 0.68:
+                u = (t - 0.68) / 0.32
+                return width * (1.0 - 0.36 * (u ** 1.15))
+            if t < 0.08:
+                u = (0.08 - t) / 0.08
+                return width * (1.0 - 0.08 * u)
+            return width
+
+        def surface_pt(u_x: float, t_y: float, thickness_sign: float, inset_frac: float = 1.0) -> Tuple[float, float, float]:
+            w_row = bag_width_at_y(t_y) * inset_frac
+            x = (u_x - 0.5) * w_row
+            y = cy - hh + t_y * height
+            # Cylindrical chest wrap curvature toward torso center (z=0)
+            arc_drop = (x * x) / (2.0 * torso_curve_r)
+            # Subtle SAPI plate crown bulge in center
+            crown = (1.0 - ((2.0 * u_x - 1.0) ** 2)) * (1.0 - ((2.0 * t_y - 1.0) ** 2)) * 0.006
+            half_t = depth * 0.5 + crown * 0.5
+            z = cz - z_sign * arc_drop + thickness_sign * z_sign * half_t
+            return (x, y, z)
+
+        # Build front/outer grid and inner/body-facing grid
+        for r in range(slices):
+            t0 = r / slices
+            t1 = (r + 1) / slices
+            for c in range(x_segs):
+                u0 = c / x_segs
+                u1 = (c + 1) / x_segs
+                # Outer face
+                o00 = surface_pt(u0, t0, 1.0)
+                o10 = surface_pt(u1, t0, 1.0)
+                o11 = surface_pt(u1, t1, 1.0)
+                o01 = surface_pt(u0, t1, 1.0)
+                # Inner face
+                i00 = surface_pt(u0, t0, -1.0)
+                i10 = surface_pt(u1, t0, -1.0)
+                i11 = surface_pt(u1, t1, -1.0)
+                i01 = surface_pt(u0, t1, -1.0)
+                if z_sign > 0:
+                    self.append_quad(o00, o10, o11, o01)
+                    self.append_quad(i10, i00, i01, i11)
+                else:
+                    self.append_quad(o10, o00, o01, o11)
+                    self.append_quad(i00, i10, i11, i01)
+
+                # Perimeter edge caps
+                if r == 0:
+                    if z_sign > 0:
+                        self.append_quad(i00, i10, o10, o00)
+                    else:
+                        self.append_quad(o00, o10, i10, i00)
+                if r == slices - 1:
+                    if z_sign > 0:
+                        self.append_quad(o01, o11, i11, i01)
+                    else:
+                        self.append_quad(i01, i11, o11, o01)
+                if c == 0:
+                    if z_sign > 0:
+                        self.append_quad(i00, o00, o01, i01)
+                    else:
+                        self.append_quad(o00, i00, i01, o01)
+                if c == x_segs - 1:
+                    if z_sign > 0:
+                        self.append_quad(o10, i10, i11, o11)
+                    else:
+                        self.append_quad(i10, o10, o11, i11)
+
+    def append_curved_arc_strap(
+        self,
+        p_start: Tuple[float, float, float],
+        p_mid: Tuple[float, float, float],
+        p_end: Tuple[float, float, float],
+        width_x: float,
+        thickness_y: float,
+        segments: int = 8,
+    ) -> None:
+        """Build a smooth quadratic Bezier shoulder strap / arch."""
+        hw = width_x * 0.5
+        ht = thickness_y * 0.5
+        rings = []
+        for i in range(segments + 1):
+            t = i / segments
+            omt = 1.0 - t
+            cx = omt * omt * p_start[0] + 2 * omt * t * p_mid[0] + t * t * p_end[0]
+            cy = omt * omt * p_start[1] + 2 * omt * t * p_mid[1] + t * t * p_end[1]
+            cz = omt * omt * p_start[2] + 2 * omt * t * p_mid[2] + t * t * p_end[2]
+            # Tangent along Bezier
+            tx = 2 * omt * (p_mid[0] - p_start[0]) + 2 * t * (p_end[0] - p_mid[0])
+            ty = 2 * omt * (p_mid[1] - p_start[1]) + 2 * t * (p_end[1] - p_mid[1])
+            tz = 2 * omt * (p_mid[2] - p_start[2]) + 2 * t * (p_end[2] - p_mid[2])
+            _, ny, nz = _norm3(0.0, tz, -ty)  # normal perpendicular in YZ
+            ring = [
+                (cx - hw, cy - ny * ht, cz - nz * ht),
+                (cx + hw, cy - ny * ht, cz - nz * ht),
+                (cx + hw, cy + ny * ht, cz + nz * ht),
+                (cx - hw, cy + ny * ht, cz + nz * ht),
+            ]
+            rings.append((ring, (cx, cy, cz)))
+        self.append_curved_loft(rings)
+
+    def append_rounded_box_z(
+        self,
+        cx: float,
+        cy: float,
+        cz: float,
+        width: float,
+        height: float,
+        depth: float,
+        corner_r: float = 0.008,
+        bevel: float = 0.003,
+    ) -> None:
+        """Build a soft rounded-corner beveled tactical pouch/housing extruded along Z."""
+        hw = width * 0.5
+        hh = height * 0.5
+        r = min(corner_r, hw * 0.42, hh * 0.42)
+        profile: List[Tuple[float, float]] = []
+        # 2 segments per rounded corner (8 pts -> smooth tactical radius)
+        corners = [
+            (hw - r, -hh + r, -math.pi * 0.5, 0.0),
+            (hw - r, hh - r, 0.0, math.pi * 0.5),
+            (-hw + r, hh - r, math.pi * 0.5, math.pi),
+            (-hw + r, -hh + r, math.pi, math.pi * 1.5),
+        ]
+        for ccx, ccy, a0, a1 in corners:
+            for k in range(3):
+                ang = a0 + (a1 - a0) * (k / 2.0)
+                profile.append((cx + ccx + r * math.cos(ang), cy + ccy + r * math.sin(ang)))
+
+        n = len(profile)
+        hz = depth * 0.5
+        b = min(bevel, depth * 0.25)
+        inner_pts = []
+        for px, py in profile:
+            dx, dy = px - cx, py - cy
+            dist = math.hypot(dx, dy)
+            s = max(0.35, (dist - b) / dist) if dist > 1e-6 else 1.0
+            inner_pts.append((cx + dx * s, cy + dy * s))
+
+        rings = [
+            ([(px, py, cz - hz) for px, py in inner_pts], (cx, cy, cz - hz)),
+            ([(px, py, cz - hz + b) for px, py in profile], (cx, cy, cz - hz + b)),
+            ([(px, py, cz + hz - b) for px, py in profile], (cx, cy, cz + hz - b)),
+            ([(px, py, cz + hz) for px, py in inner_pts], (cx, cy, cz + hz)),
+        ]
+        self.append_curved_loft(rings)
 
     def append_cylinder_y(
         self,
@@ -282,56 +434,20 @@ class MeshPart:
         height: float,
         segments: int = 12,
     ) -> None:
-        """Append a Y-axis cylinder centered at (cx, cy, cz)."""
         hy = height * 0.5
         y0, y1 = cy - hy, cy + hy
-        ring0: List[Tuple[float, float]] = []
-        ring1: List[Tuple[float, float]] = []
+        ring0 = []
+        ring1 = []
         for s in range(segments):
             ang = 2.0 * math.pi * s / segments
             x = cx + radius * math.cos(ang)
             z = cz + radius * math.sin(ang)
-            ring0.append((x, z))
-            ring1.append((x, z))
-        for s in range(segments):
-            sn = (s + 1) % segments
-            self.append_quad(
-                (ring0[s][0], y0, ring0[s][1]),
-                (ring0[sn][0], y0, ring0[sn][1]),
-                (ring1[sn][0], y1, ring1[sn][1]),
-                (ring1[s][0], y1, ring1[s][1]),
-            )
-        # Caps
-        c_top = self.vertex_count()
-        self.positions.extend((round(cx, 6), round(y1, 6), round(cz, 6)))
-        self.normals.extend((0.0, 1.0, 0.0))
-        self.uvs.extend((0.5, 0.5))
-        base_top = self.vertex_count()
-        for x, z in ring1:
-            self.positions.extend((round(x, 6), round(y1, 6), round(z, 6)))
-            self.normals.extend((0.0, 1.0, 0.0))
-            self.uvs.extend((0.5, 0.5))
-        for s in range(segments):
-            sn = (s + 1) % segments
-            self.indices.extend((c_top, base_top + sn, base_top + s))
-
-        c_bot = self.vertex_count()
-        self.positions.extend((round(cx, 6), round(y0, 6), round(cz, 6)))
-        self.normals.extend((0.0, -1.0, 0.0))
-        self.uvs.extend((0.5, 0.5))
-        base_bot = self.vertex_count()
-        for x, z in ring0:
-            self.positions.extend((round(x, 6), round(y0, 6), round(z, 6)))
-            self.normals.extend((0.0, -1.0, 0.0))
-            self.uvs.extend((0.5, 0.5))
-        for s in range(segments):
-            sn = (s + 1) % segments
-            self.indices.extend((c_bot, base_bot + s, base_bot + sn))
+            ring0.append((x, y0, z))
+            ring1.append((x, y1, z))
+        self.append_curved_loft([(ring0, (cx, y0, cz)), (ring1, (cx, y1, cz))])
 
 
 class TacticalModelBuilder:
-    """Collects geometry partitioned strictly into the SKU's allowed slots."""
-
     def __init__(self, sku: str, allowed_slots: Sequence[str]) -> None:
         self.sku = sku
         self.allowed_slots = [s for s in ALLOWED_MATERIAL_SLOTS if s in allowed_slots]
@@ -342,140 +458,159 @@ class TacticalModelBuilder:
     def part(self, preferred_slot: str) -> MeshPart:
         if preferred_slot in self.parts:
             return self.parts[preferred_slot]
-        # Deterministic fallback to first declared slot when a category builder
-        # touches an optional detail slot not listed for that SKU.
         return self.parts[self.allowed_slots[0]]
 
     def ensure_all_slots_populated(self) -> None:
-        """Ensure every declared required material slot has at least one primitive."""
         for idx, slot in enumerate(self.allowed_slots):
             if self.parts[slot].tri_count() == 0:
-                self.parts[slot].append_box(0.0, 0.0, 0.0 + idx * 0.0005, 0.004, 0.004, 0.002)
+                self.parts[slot].append_box(0.0, 0.0, idx * 0.0004, 0.004, 0.004, 0.002)
 
 
-def sapi_profile_xy(width: float, height: float) -> List[Tuple[float, float]]:
-    """CCW shooter's-cut SAPI plate silhouette centered at (0, 0)."""
-    hw = width * 0.5
-    hh = height * 0.5
-    chamfer_x = width * 0.20
-    chamfer_y = height * 0.16
-    bot_chamfer = width * 0.05
-    return [
-        (-hw + bot_chamfer, -hh),
-        (hw - bot_chamfer, -hh),
-        (hw, -hh + bot_chamfer),
-        (hw, hh - chamfer_y),
-        (hw - chamfer_x, hh),
-        (-hw + chamfer_x, hh),
-        (-hw, hh - chamfer_y),
-        (-hw, -hh + bot_chamfer),
-    ]
-
-
-def chamfer_rect_xy(width: float, height: float, chamfer: float) -> List[Tuple[float, float]]:
-    hw = width * 0.5
-    hh = height * 0.5
-    c = min(chamfer, hw * 0.4, hh * 0.4)
-    return [
-        (-hw + c, -hh),
-        (hw - c, -hh),
-        (hw, -hh + c),
-        (hw, hh - c),
-        (hw - c, hh),
-        (-hw + c, hh),
-        (-hw, hh - c),
-        (-hw, -hh + c),
-    ]
-
-
-def add_pals_webbing_grid(
+def add_curved_pals_grid(
     part: MeshPart,
     cols: int,
     rows: int,
     cz: float,
     z_sign: float,
     y_center: float,
-    strip_thickness: float = 0.003,
+    torso_curve_r: float = 0.24,
 ) -> None:
-    """Add raised 1-inch PALS horizontal webbing strips + vertical bar tacks."""
+    """Add contoured 1-inch PALS horizontal webbing strips conforming to SAPI curvature."""
     if cols <= 0 or rows <= 0:
         return
-    col_pitch = 0.0381  # 1.5 in stitch spacing
-    row_pitch = 0.0380  # 1.0 in webbing + channel spacing
+    col_pitch = 0.0381
+    row_pitch = 0.0380
     strip_w = cols * col_pitch
-    strip_h = 0.0245
-    z_pos = cz + z_sign * (strip_thickness * 0.5)
+    strip_h = 0.0235
     y_top = y_center + (rows - 1) * row_pitch * 0.5
+    segs = max(4, cols)
 
     for r in range(rows):
         ry = y_top - r * row_pitch
-        part.append_box(0.0, ry, z_pos, strip_w, strip_h, strip_thickness)
-        # Vertical bar-tack seam dividers per column
+        for s in range(segs):
+            x0 = -strip_w * 0.5 + (s / segs) * strip_w
+            x1 = -strip_w * 0.5 + ((s + 1) / segs) * strip_w
+            xm = (x0 + x1) * 0.5
+            z_drop = (xm * xm) / (2.0 * torso_curve_r)
+            yaw = z_sign * math.atan2(-xm, torso_curve_r)
+            # Subtle arched webbing loop relief per PALS column
+            part.append_box(
+                xm,
+                ry,
+                cz - z_sign * z_drop + z_sign * 0.002,
+                (x1 - x0) * 0.94,
+                strip_h,
+                0.0032,
+                rot_y=yaw,
+            )
+        # Vertical bartack dividers
         for c in range(cols + 1):
             tx = -strip_w * 0.5 + c * col_pitch
-            part.append_box(tx, ry, z_pos + z_sign * 0.0008, 0.0025, strip_h + 0.001, 0.0016)
+            z_drop = (tx * tx) / (2.0 * torso_curve_r)
+            part.append_box(
+                tx,
+                ry,
+                cz - z_sign * z_drop + z_sign * 0.0028,
+                0.0028,
+                strip_h + 0.002,
+                0.0022,
+            )
 
 
 def build_plate_carrier_geometry(builder: TacticalModelBuilder, row: dict) -> None:
     cols = max(4, int(row.get("pals_columns") or 6))
     rows = max(4, int(row.get("pals_rows") or 6))
     zipper = (row.get("zipper_standard") or "NO_ZIPPER").strip()
+    sku = (row.get("sku") or "").lower()
 
-    plate_w = 0.254  # Medium SAPI carrier width (m)
-    plate_h = 0.324  # Medium SAPI carrier height (m)
-    plate_d = 0.028  # Platebag + pad depth (m)
-    z_front = 0.132
-    z_rear = -0.132
-    profile = sapi_profile_xy(plate_w, plate_h)
+    plate_w = 0.258
+    plate_h = 0.328
+    plate_d = 0.030
+    z_front = 0.128
+    z_rear = -0.128
+    curve_r = 0.26
 
     fabric = builder.part("fabric_main")
     webbing = builder.part("webbing")
     velcro = builder.part("velcro")
     hw = builder.part("hardware_polymer")
 
-    # Front & rear beveled SAPI platebags
-    fabric.append_extruded_polygon_z(profile, z_front, plate_d, bevel_inset=0.012, bevel_depth=0.006)
-    fabric.append_extruded_polygon_z(profile, z_rear, plate_d, bevel_inset=0.012, bevel_depth=0.006)
+    # Ergonomically curved front & rear SAPI platebags
+    fabric.append_curved_sapi_platebag(plate_w, plate_h, plate_d, z_front, 1.0, curve_r)
+    fabric.append_curved_sapi_platebag(plate_w, plate_h, plate_d, z_rear, -1.0, curve_r)
 
-    # Contoured shoulder straps + padded sleeves
+    # Molded SAPI inner comfort pad liner & perimeter binding trim
+    fabric.append_curved_sapi_platebag(plate_w * 0.88, plate_h * 0.90, 0.010, z_front - 0.016, 1.0, curve_r)
+    fabric.append_curved_sapi_platebag(plate_w * 0.88, plate_h * 0.90, 0.010, z_rear + 0.016, -1.0, curve_r)
+
+    # Smoothly arched shoulder straps curving over the trapezius + Hypalon shoulder sleeves
     for side in (-1.0, 1.0):
-        sx = side * 0.088
-        fabric.append_box(sx, 0.184, 0.0, 0.056, 0.022, 0.260)
-        webbing.append_box(sx, 0.196, 0.0, 0.038, 0.005, 0.240)
-        # Shoulder D-ring / buckle triglide
-        hw.append_box(sx, 0.178, 0.115, 0.044, 0.014, 0.022)
-        hw.append_box(sx, 0.178, -0.115, 0.044, 0.014, 0.022)
+        sx = side * 0.090
+        fabric.append_curved_arc_strap(
+            (sx, 0.145, z_front - 0.008),
+            (sx, 0.212, 0.0),
+            (sx, 0.145, z_rear + 0.008),
+            0.058,
+            0.018,
+            segments=10,
+        )
+        webbing.append_curved_arc_strap(
+            (sx, 0.152, z_front - 0.004),
+            (sx, 0.222, 0.0),
+            (sx, 0.152, z_rear + 0.004),
+            0.036,
+            0.007,
+            segments=10,
+        )
+        # Shoulder hydration/comms elastic guide loops & Hypalon D-rings
+        hw.append_box(sx, 0.168, z_front - 0.018, 0.046, 0.012, 0.018, rot_x=0.38)
+        hw.append_box(sx, 0.168, z_rear + 0.018, 0.046, 0.012, 0.018, rot_x=-0.38)
 
-    # Skeletal / solid cummerbund sides (left + right)
+    # Curved 3-band skeletal/MOLLE cummerbunds wrapping left & right torso
+    is_skeletal = "jpc" in sku or "slickster" in sku or "lv119" in sku
     for side in (-1.0, 1.0):
-        cx = side * 0.158
-        fabric.append_box(cx, -0.055, 0.0, 0.022, 0.128, 0.240)
-        for r in range(3):
-            wy = -0.095 + r * 0.040
-            webbing.append_box(cx + side * 0.012, wy, 0.0, 0.004, 0.024, 0.228)
-        # Cummerbund rear shock-cord / quick-release tab
-        hw.append_box(cx + side * 0.006, -0.055, 0.112, 0.018, 0.090, 0.020)
+        # Curved wrap from z_front to z_rear
+        c_segs = 6
+        for band in range(3):
+            by = -0.098 + band * 0.040
+            for s in range(c_segs):
+                t0 = s / c_segs
+                t1 = (s + 1) / c_segs
+                tm = (t0 + t1) * 0.5
+                ang = (tm - 0.5) * math.pi * 0.92
+                cx = side * (0.142 + 0.022 * math.cos(ang))
+                cz = -math.sin(ang) * 0.128
+                rot_y = side * ang
+                if not is_skeletal:
+                    fabric.append_box(cx, by, cz, 0.012, 0.032, 0.046, rot_y=rot_y)
+                webbing.append_box(cx + side * 0.006, by, cz, 0.007, 0.024, 0.045, rot_y=rot_y)
 
-    # Front admin Velcro loop field + lower placard Velcro flap
-    velcro.append_box(0.0, 0.092, z_front + plate_d * 0.5 + 0.002, 0.152, 0.068, 0.003)
-    velcro.append_box(0.0, -0.055, z_front + plate_d * 0.5 + 0.002, 0.224, 0.140, 0.003)
-    # Rear IFF Velcro strip
-    velcro.append_box(0.0, 0.105, z_rear - plate_d * 0.5 - 0.002, 0.150, 0.052, 0.003)
+        # Front Velcro cummerbund wing tab + FirstSpear Tubes / quick-release pull tab
+        velcro.append_box(side * 0.132, -0.062, z_front + 0.006, 0.045, 0.115, 0.005, rot_y=side * 0.35)
+        hw.append_box(side * 0.136, -0.062, z_front + 0.012, 0.018, 0.105, 0.016, rot_y=side * 0.35)
+        # Rear shock-cord lacing rungs
+        hw.append_box(side * 0.122, -0.062, z_rear - 0.008, 0.012, 0.108, 0.008, rot_y=-side * 0.28)
 
-    # Raised PALS webbing strips on front & rear platebags
-    add_pals_webbing_grid(webbing, cols, min(rows, 5), z_front + plate_d * 0.5 + 0.004, 1.0, -0.035)
-    add_pals_webbing_grid(webbing, cols, rows, z_rear - plate_d * 0.5 - 0.004, -1.0, -0.025)
+    # Front upper admin Velcro loop field (with curved offset) + lower placard Velcro flap
+    velcro.append_box(0.0, 0.088, z_front + plate_d * 0.5 + 0.002, 0.156, 0.068, 0.004)
+    velcro.append_box(0.0, -0.060, z_front + plate_d * 0.5 + 0.002, 0.222, 0.134, 0.004)
+    # Rear IFF Velcro strip + reinforced drag handle
+    velcro.append_box(0.0, 0.102, z_rear - plate_d * 0.5 - 0.002, 0.152, 0.052, 0.004)
+    webbing.append_box(0.0, 0.146, z_rear - plate_d * 0.5 - 0.005, 0.118, 0.022, 0.010)
 
-    # Upper chest SwiftClip QASM female buckles
+    # Contoured raised PALS webbing slats on front & rear bags
+    add_curved_pals_grid(webbing, cols, min(rows, 5), z_front + plate_d * 0.5 + 0.003, 1.0, -0.042, curve_r)
+    add_curved_pals_grid(webbing, cols, rows, z_rear - plate_d * 0.5 - 0.003, -1.0, -0.028, curve_r)
+
+    # Front upper chest SwiftClip QASM female receiver buckles
     for side in (-1.0, 1.0):
-        hw.append_box(side * 0.088, 0.062, z_front + plate_d * 0.5 + 0.006, 0.030, 0.036, 0.012)
+        hw.append_box(side * 0.088, 0.052, z_front + plate_d * 0.5 + 0.005, 0.028, 0.034, 0.011)
 
-    # Rear zipper rails if platform supports zip-on back panels
+    # Rear vertical YKK #10 zipper rails & slider pulls
     if zipper != "NO_ZIPPER":
         for side in (-1.0, 1.0):
-            hw.append_box(side * 0.110, -0.010, z_rear - plate_d * 0.5 - 0.004, 0.012, 0.250, 0.008)
-            # Zipper slider tab
-            hw.append_box(side * 0.110, 0.110, z_rear - plate_d * 0.5 - 0.008, 0.014, 0.020, 0.010)
+            hw.append_box(side * 0.108, -0.012, z_rear - plate_d * 0.5 - 0.003, 0.011, 0.248, 0.007)
+            hw.append_box(side * 0.108, 0.105, z_rear - plate_d * 0.5 - 0.007, 0.014, 0.018, 0.009)
 
 
 def build_chest_rig_geometry(builder: TacticalModelBuilder, row: dict) -> None:
@@ -487,28 +622,30 @@ def build_chest_rig_geometry(builder: TacticalModelBuilder, row: dict) -> None:
     velcro = builder.part("velcro")
     hw = builder.part("hardware_polymer")
 
-    chassis_w, chassis_h, chassis_d = 0.242, 0.155, 0.052
-    profile = chamfer_rect_xy(chassis_w, chassis_h, 0.014)
-    fabric.append_extruded_polygon_z(profile, 0.0, chassis_d, bevel_inset=0.006, bevel_depth=0.004)
-
-    # Interior elastic kangaroo pocket divider & side wings
+    # Contoured micro-fight chest rig shell + angled flanking wings
+    fabric.append_rounded_box_z(0.0, 0.0, 0.0, 0.238, 0.152, 0.048, corner_r=0.014, bevel=0.004)
     for side in (-1.0, 1.0):
-        fabric.append_box(side * 0.145, -0.015, -0.004, 0.050, 0.110, 0.018)
-        webbing.append_box(side * 0.145, 0.010, 0.006, 0.044, 0.024, 0.003)
-        webbing.append_box(side * 0.145, -0.032, 0.006, 0.044, 0.024, 0.003)
+        fabric.append_box(side * 0.144, -0.012, -0.012, 0.054, 0.112, 0.016, rot_y=-side * 0.34)
+        webbing.append_box(side * 0.144, 0.012, -0.004, 0.046, 0.024, 0.004, rot_y=-side * 0.34)
+        webbing.append_box(side * 0.144, -0.028, -0.004, 0.046, 0.024, 0.004, rot_y=-side * 0.34)
 
-    # Front Velcro loop field + rear hook flap
-    velcro.append_box(0.0, 0.0, chassis_d * 0.5 + 0.002, 0.200, 0.110, 0.003)
-    velcro.append_box(0.0, 0.0, -chassis_d * 0.5 - 0.002, 0.205, 0.115, 0.003)
+    velcro.append_box(0.0, 0.0, 0.026, 0.198, 0.110, 0.003)
+    velcro.append_box(0.0, 0.0, -0.026, 0.204, 0.115, 0.003)
+    add_curved_pals_grid(webbing, cols, min(rows, 3), 0.026, 1.0, -0.010, torso_curve_r=0.35)
 
-    # Front PALS webbing slats
-    add_pals_webbing_grid(webbing, cols, min(rows, 3), chassis_d * 0.5 + 0.004, 1.0, -0.010)
-
-    # H-harness shoulder straps + waist strap + 4x ITW SwiftClip buckles
     for side in (-1.0, 1.0):
-        webbing.append_box(side * 0.088, 0.130, -0.022, 0.032, 0.125, 0.006)
-        hw.append_box(side * 0.088, 0.088, 0.018, 0.032, 0.036, 0.012)
-        hw.append_box(side * 0.132, -0.020, 0.0, 0.022, 0.034, 0.012)
+        webbing.append_curved_arc_strap(
+            (side * 0.088, 0.072, 0.006),
+            (side * 0.092, 0.220, -0.095),
+            (side * 0.088, 0.040, -0.210),
+            0.032,
+            0.007,
+            segments=8,
+        )
+        hw.append_box(side * 0.088, 0.084, 0.016, 0.030, 0.034, 0.012)
+        hw.append_box(side * 0.132, -0.018, 0.0, 0.022, 0.032, 0.012)
+    # H-harness rear cross-bridge
+    webbing.append_box(0.0, 0.115, -0.195, 0.195, 0.036, 0.007)
 
 
 def build_belt_geometry(builder: TacticalModelBuilder, _row: dict) -> None:
@@ -517,27 +654,26 @@ def build_belt_geometry(builder: TacticalModelBuilder, _row: dict) -> None:
     velcro = builder.part("velcro")
     hw = builder.part("hardware_polymer")
 
-    segments = 16
-    rx, rz = 0.175, 0.130
+    segments = 20
+    rx, rz = 0.175, 0.132
     belt_h = 0.046
     for i in range(segments):
         a0 = 2.0 * math.pi * i / segments
         a1 = 2.0 * math.pi * (i + 1) / segments
         am = (a0 + a1) * 0.5
         if abs(math.sin(am)) < 0.22 and math.cos(am) > 0.0:
-            # Leave front gap for Cobra buckle
             continue
-        x0, z0 = rx * math.cos(a0), rz * math.sin(a0)
-        x1, z1 = rx * math.cos(a1), rz * math.sin(a1)
+        x0, z0 = rx * math.sin(a0), rz * math.cos(a0)
+        x1, z1 = rx * math.sin(a1), rz * math.cos(a1)
         mx, mz = (x0 + x1) * 0.5, (z0 + z1) * 0.5
         seg_len = math.hypot(x1 - x0, z1 - z0)
-        fabric.append_box(mx, 0.0, mz, seg_len * 0.96, belt_h, 0.010)
-        webbing.append_box(mx, 0.011, mz + 0.006, seg_len * 0.90, 0.013, 0.003)
-        webbing.append_box(mx, -0.011, mz + 0.006, seg_len * 0.90, 0.013, 0.003)
-        velcro.append_box(mx, 0.0, mz - 0.006, seg_len * 0.92, belt_h * 0.85, 0.003)
+        rot_y = math.atan2(x1 - x0, z1 - z0)
+        fabric.append_box(mx, 0.0, mz, 0.011, belt_h, seg_len * 0.98, rot_y=rot_y)
+        webbing.append_box(mx * 1.03, 0.011, mz * 1.03, 0.004, 0.013, seg_len * 0.92, rot_y=rot_y)
+        webbing.append_box(mx * 1.03, -0.011, mz * 1.03, 0.004, 0.013, seg_len * 0.92, rot_y=rot_y)
+        velcro.append_box(mx * 0.96, 0.0, mz * 0.96, 0.003, belt_h * 0.85, seg_len * 0.94, rot_y=rot_y)
 
-    # AustriAlpin Cobra quick-release buckle at front (+Z)
-    hw.append_box(0.0, 0.0, rz, 0.064, 0.052, 0.016)
+    hw.append_box(0.0, 0.0, rz, 0.066, 0.052, 0.016)
     hw.append_box(-0.036, 0.018, rz + 0.006, 0.014, 0.014, 0.008)
     hw.append_box(-0.036, -0.018, rz + 0.006, 0.014, 0.014, 0.008)
 
@@ -551,31 +687,20 @@ def build_back_panel_geometry(builder: TacticalModelBuilder, row: dict) -> None:
     velcro = builder.part("velcro")
     hw = builder.part("hardware_polymer")
 
-    # Main zip-on pack chassis
-    body_profile = chamfer_rect_xy(0.236, 0.305, 0.016)
-    fabric.append_extruded_polygon_z(body_profile, 0.0, 0.068, bevel_inset=0.010, bevel_depth=0.006)
+    # Contoured zip-on back panel chassis
+    fabric.append_rounded_box_z(0.0, 0.0, 0.0, 0.236, 0.304, 0.064, corner_r=0.018, bevel=0.006)
+    # Upper & lower banger/utility sub-chambers with flap lips
+    fabric.append_rounded_box_z(0.0, 0.074, 0.036, 0.196, 0.114, 0.036, corner_r=0.012, bevel=0.004)
+    fabric.append_rounded_box_z(0.0, -0.072, 0.038, 0.204, 0.128, 0.040, corner_r=0.012, bevel=0.004)
+    # Top storm flap + pull tab
+    fabric.append_rounded_box_z(0.0, 0.118, 0.048, 0.186, 0.032, 0.024, corner_r=0.006, bevel=0.002)
 
-    # Upper GP/banger pocket & lower dump/hydration pocket (tiered tactical silhouette)
-    upper_profile = chamfer_rect_xy(0.200, 0.120, 0.012)
-    fabric.append_extruded_polygon_z(
-        upper_profile, 0.044, 0.032, bevel_inset=0.006, bevel_depth=0.004, offset_xy=(0.0, 0.072)
-    )
-    lower_profile = chamfer_rect_xy(0.204, 0.132, 0.012)
-    fabric.append_extruded_polygon_z(
-        lower_profile, 0.046, 0.036, bevel_inset=0.006, bevel_depth=0.004, offset_xy=(0.0, -0.072)
-    )
+    add_curved_pals_grid(webbing, min(cols, 5), min(rows, 4), 0.056, 1.0, -0.010, torso_curve_r=0.32)
+    velcro.append_box(0.0, 0.095, 0.060, 0.140, 0.042, 0.003)
 
-    # PALS webbing slats across face
-    add_pals_webbing_grid(webbing, min(cols, 5), min(rows, 4), 0.064, 1.0, 0.0)
-
-    # Top IFF Velcro loop field
-    velcro.append_box(0.0, 0.095, 0.061, 0.145, 0.044, 0.003)
-
-    # Twin YKK #10 zipper rails on mounting back face (-Z) + pocket zipper pulls
     for side in (-1.0, 1.0):
-        hw.append_box(side * 0.110, 0.0, -0.036, 0.012, 0.285, 0.008)
+        hw.append_box(side * 0.108, 0.0, -0.034, 0.011, 0.280, 0.008)
         hw.append_box(side * 0.072, 0.128, 0.056, 0.012, 0.018, 0.008)
-    # Retention shock-cord toggle / buckle
     hw.append_box(0.0, -0.002, 0.066, 0.032, 0.022, 0.010)
 
 
@@ -583,16 +708,12 @@ def build_adapter_geometry(builder: TacticalModelBuilder, _row: dict) -> None:
     hw = builder.part("hardware_polymer")
     webbing = builder.part("webbing")
 
-    # Slotted Tegris/CURV rigid adapter bridge plate
-    plate = chamfer_rect_xy(0.185, 0.092, 0.008)
-    hw.append_extruded_polygon_z(plate, 0.0, 0.006, bevel_inset=0.002, bevel_depth=0.001)
-
-    # Three vertical KTAR/AVP strap bridges + QASM SwiftClip buckle receivers
-    for sx in (-0.065, 0.0, 0.065):
-        webbing.append_box(sx, 0.0, 0.005, 0.025, 0.110, 0.004)
-        webbing.append_box(sx, 0.0, -0.005, 0.025, 0.095, 0.004)
+    hw.append_rounded_box_z(0.0, 0.0, 0.0, 0.188, 0.092, 0.006, corner_r=0.008, bevel=0.001)
+    for sx in (-0.066, 0.0, 0.066):
+        webbing.append_box(sx, 0.0, 0.005, 0.025, 0.112, 0.004)
+        webbing.append_box(sx, 0.0, -0.005, 0.025, 0.096, 0.004)
     for side in (-1.0, 1.0):
-        hw.append_box(side * 0.065, 0.054, 0.006, 0.028, 0.030, 0.012)
+        hw.append_box(side * 0.066, 0.055, 0.006, 0.028, 0.030, 0.012)
 
 
 def build_pouch_or_placard_geometry(builder: TacticalModelBuilder, row: dict) -> None:
@@ -609,50 +730,77 @@ def build_pouch_or_placard_geometry(builder: TacticalModelBuilder, row: dict) ->
 
     if category == "placard":
         cell_count = max(2, mag_count or cols)
-        width = max(0.165, cell_count * 0.074)
-        height = max(0.125, rows * 0.044)
-        depth = 0.046
+        width = max(0.168, cell_count * 0.074)
+        height = max(0.128, rows * 0.044)
+        depth = 0.044
     else:
         cell_count = max(1, min(cols, 3))
         width = max(0.052, cols * 0.044)
-        height = max(0.095, rows * 0.048)
-        depth = 0.042
+        height = max(0.096, rows * 0.048)
+        depth = 0.040
 
-    # Base gusseted chassis
-    chassis = chamfer_rect_xy(width, height, 0.008)
-    fabric.append_extruded_polygon_z(chassis, 0.0, depth * 0.70, bevel_inset=0.004, bevel_depth=0.003)
+    # Contoured Cordura backplane
+    fabric.append_rounded_box_z(0.0, 0.0, 0.0, width, height, depth * 0.62, corner_r=0.008, bevel=0.003)
 
-    # Distinct sculpted magazine cells along X
-    cell_gap = 0.005
+    cell_gap = 0.006
     cell_w = (width - cell_gap * (cell_count + 1)) / cell_count
     for i in range(cell_count):
         cx = -width * 0.5 + cell_gap + cell_w * 0.5 + i * (cell_w + cell_gap)
-        cell_profile = chamfer_rect_xy(cell_w, height * 0.90, 0.005)
-        fabric.append_extruded_polygon_z(
-            cell_profile,
+        # Sculpted rounded pouch cell
+        fabric.append_rounded_box_z(
+            cx,
+            -height * 0.02,
             depth * 0.22,
-            depth * 0.52,
-            bevel_inset=0.003,
-            bevel_depth=0.002,
-            offset_xy=(cx, -height * 0.02),
+            cell_w,
+            height * 0.88,
+            depth * 0.48,
+            corner_r=0.006,
+            bevel=0.002,
         )
-        # KYWI polymer kydex wedge / retention lip protruding slightly at top
-        hw.append_box(cx, height * 0.44, depth * 0.20, cell_w * 0.84, 0.012, depth * 0.44)
+        # Tapered Kydex KYWI retention lip
+        hw.append_rounded_box_z(
+            cx,
+            height * 0.41,
+            depth * 0.22,
+            cell_w * 0.88,
+            0.014,
+            depth * 0.40,
+            corner_r=0.004,
+            bevel=0.001,
+        )
+        # Seated 5.56 / 9mm magazine top protruding cleanly above KYWI wedge!
+        mag_h = 0.052 if category == "placard" or "556" in (row.get("sku") or "") else 0.036
+        hw.append_box(
+            cx,
+            height * 0.52 + mag_h * 0.35,
+            depth * 0.21,
+            cell_w * 0.72,
+            mag_h,
+            depth * 0.34,
+            rot_x=-0.06,
+        )
+        # Magazine floorplate / pull-tab ridge
+        hw.append_box(
+            cx,
+            height * 0.52 + mag_h * 0.84,
+            depth * 0.21,
+            cell_w * 0.78,
+            0.009,
+            depth * 0.38,
+            rot_x=-0.06,
+        )
 
-    # Front raised PALS webbing slats & Velcro backing
-    add_pals_webbing_grid(webbing, max(1, cols), min(rows, 3), depth * 0.50, 1.0, -height * 0.06)
-    velcro.append_box(0.0, 0.0, -depth * 0.37, width * 0.86, height * 0.78, 0.003)
+    add_curved_pals_grid(webbing, max(1, cols), min(rows, 3), depth * 0.47, 1.0, -height * 0.06, torso_curve_r=0.35)
+    velcro.append_box(0.0, 0.0, -depth * 0.33, width * 0.86, height * 0.78, 0.003)
 
     if category == "placard":
-        # Upper SwiftClip male/female placard mounting buckles
         for side in (-1.0, 1.0):
             hw.append_box(side * (width * 0.36), height * 0.56, -0.004, 0.028, 0.030, 0.010)
             webbing.append_box(side * (width * 0.36), height * 0.46, -0.004, 0.025, 0.028, 0.004)
     else:
-        # Rear vertical MALICE/MOLLE PALS weave straps
         for i in range(max(1, min(cols, 3))):
             sx = 0.0 if cols == 1 else (-width * 0.28 + i * (width * 0.56 / max(1, min(cols, 3) - 1)))
-            webbing.append_box(sx, 0.0, -depth * 0.39, 0.024, height * 0.92, 0.004)
+            webbing.append_box(sx, 0.0, -depth * 0.35, 0.024, height * 0.92, 0.004)
 
 
 def build_pack_suas_geometry(builder: TacticalModelBuilder, _row: dict) -> None:
@@ -661,11 +809,9 @@ def build_pack_suas_geometry(builder: TacticalModelBuilder, _row: dict) -> None:
     velcro = builder.part("velcro")
     hw = builder.part("hardware_polymer")
 
-    # Outer Cordura shell + rigid CURV frame + recessed sUAS bay
-    shell = chamfer_rect_xy(0.240, 0.320, 0.016)
-    fabric.append_extruded_polygon_z(shell, -0.010, 0.075, bevel_inset=0.008, bevel_depth=0.005)
-    hw.append_box(0.0, 0.0, 0.030, 0.228, 0.305, 0.012)
-    add_pals_webbing_grid(webbing, 4, 4, 0.038, 1.0, 0.0)
+    fabric.append_rounded_box_z(0.0, 0.0, -0.010, 0.240, 0.320, 0.075, corner_r=0.018, bevel=0.005)
+    hw.append_rounded_box_z(0.0, 0.0, 0.030, 0.224, 0.302, 0.012, corner_r=0.014, bevel=0.002)
+    add_curved_pals_grid(webbing, 4, 4, 0.038, 1.0, 0.0, torso_curve_r=0.35)
     velcro.append_box(0.0, 0.09, 0.039, 0.140, 0.050, 0.003)
 
 
@@ -676,15 +822,13 @@ def build_suas_payload_geometry(builder: TacticalModelBuilder, row: dict) -> Non
     sku = (row.get("sku") or "").lower()
 
     if "gcs" in sku or "controller" in kind:
-        # Twin-stick ruggedized Ground Control Station + recessed display
-        hw.append_extruded_polygon_z(chamfer_rect_xy(0.185, 0.105, 0.010), 0.0, 0.024, 0.004, 0.003)
+        hw.append_rounded_box_z(0.0, 0.0, 0.0, 0.185, 0.105, 0.024, corner_r=0.012, bevel=0.003)
         elec.append_box(0.0, 0.004, 0.014, 0.120, 0.068, 0.004)
         for side in (-1.0, 1.0):
             elec.append_cylinder_y(side * 0.072, -0.008, 0.018, 0.008, 0.016, 10)
             elec.append_cylinder_y(side * 0.055, 0.078, 0.0, 0.004, 0.065, 8)
     else:
-        # 5-inch foldable tactical quadcopter silhouette
-        hw.append_extruded_polygon_z(chamfer_rect_xy(0.068, 0.036, 0.006), 0.0, 0.155, 0.003, 0.002)
+        hw.append_rounded_box_z(0.0, 0.0, 0.0, 0.068, 0.036, 0.155, corner_r=0.006, bevel=0.002)
         for sx in (-1.0, 1.0):
             for sz in (-1.0, 1.0):
                 hw.append_box(sx * 0.072, 0.0, sz * 0.072, 0.095, 0.008, 0.014)
@@ -697,8 +841,7 @@ def build_accessory_wrap_geometry(builder: TacticalModelBuilder, _row: dict) -> 
     velcro = builder.part("velcro")
     webbing = builder.part("webbing")
 
-    shroud = chamfer_rect_xy(0.096, 0.128, 0.008)
-    fabric.append_extruded_polygon_z(shroud, 0.0, 0.048, bevel_inset=0.004, bevel_depth=0.003)
+    fabric.append_rounded_box_z(0.0, 0.0, 0.0, 0.096, 0.128, 0.048, corner_r=0.010, bevel=0.003)
     velcro.append_box(0.0, 0.0, -0.025, 0.082, 0.105, 0.003)
     webbing.append_box(0.0, 0.020, 0.026, 0.092, 0.018, 0.003)
     webbing.append_box(0.0, -0.020, 0.026, 0.092, 0.018, 0.003)
@@ -709,22 +852,23 @@ def empty_translation_for(category: str, empty_name: str, row: dict) -> Tuple[fl
     if category in ("plate_carrier", "carrier"):
         mapping = {
             "zone_mount": (0.0, 0.0, 0.0),
-            "zone_front": (0.0, -0.035, 0.150),
-            "zone_rear": (0.0, -0.025, -0.150),
-            "zone_cummerbund_left": (0.172, -0.055, 0.0),
-            "zone_cummerbund_right": (-0.172, -0.055, 0.0),
-            "sock_placard": (0.0, -0.055, 0.150),
-            "sock_back_panel": (0.0, 0.0, -0.150),
-            "port_zipper_front": (0.0, 0.062, 0.152),
-            "port_zipper_rear": (0.0, 0.0, -0.150),
+            # Front PALS upper chest admin/pouch zone sits above lower kangaroo placard so they never overlap
+            "zone_front": (0.0, 0.055, 0.146),
+            "zone_rear": (0.0, -0.028, -0.148),
+            "zone_cummerbund_left": (-0.166, -0.062, 0.0),
+            "zone_cummerbund_right": (0.166, -0.062, 0.0),
+            "sock_placard": (0.0, -0.065, 0.148),
+            "sock_back_panel": (0.0, 0.0, -0.148),
+            "port_zipper_front": (0.0, 0.052, 0.148),
+            "port_zipper_rear": (0.0, 0.0, -0.148),
         }
         if empty_name in mapping:
             return mapping[empty_name]
     elif category == "chest_rig":
         mapping = {
             "zone_mount": (0.0, 0.0, 0.0),
-            "zone_front": (0.0, -0.010, 0.032),
-            "zone_harness": (0.0, 0.110, -0.024),
+            "zone_front": (0.0, -0.010, 0.030),
+            "zone_harness": (0.0, 0.115, -0.195),
             "sock_placard": (0.0, 0.0, 0.028),
         }
         if empty_name in mapping:
@@ -734,17 +878,17 @@ def empty_translation_for(category: str, empty_name: str, row: dict) -> Tuple[fl
             "zone_mount": (0.0, 0.0, 0.0),
             "zone_front": (0.0, 0.0, 0.138),
             "zone_rear": (0.0, 0.0, -0.138),
-            "zone_left": (0.180, 0.0, 0.0),
-            "zone_right": (-0.180, 0.0, 0.0),
-            "sock_holster": (-0.182, 0.0, 0.040),
+            "zone_left": (-0.180, 0.0, 0.0),
+            "zone_right": (0.180, 0.0, 0.0),
+            "sock_holster": (0.182, 0.0, 0.040),
         }
         if empty_name in mapping:
             return mapping[empty_name]
     elif category == "back_panel":
         mapping = {
-            "zone_mount": (0.0, 0.0, -0.036),
-            "sock_mount": (0.0, 0.0, 0.068),
-            "port_zipper_mount": (0.0, 0.0, -0.038),
+            "zone_mount": (0.0, 0.0, -0.034),
+            "sock_mount": (0.0, 0.0, 0.064),
+            "port_zipper_mount": (0.0, 0.0, -0.036),
         }
         if empty_name in mapping:
             return mapping[empty_name]
@@ -758,7 +902,7 @@ def empty_translation_for(category: str, empty_name: str, row: dict) -> Tuple[fl
             return mapping[empty_name]
     elif category == "placard":
         mapping = {
-            "zone_mount": (0.0, 0.0, -0.018),
+            "zone_mount": (0.0, 0.0, -0.016),
             "sock_mag_1": (-0.074, 0.040, 0.010),
             "sock_mag_2": (0.0, 0.040, 0.010),
             "sock_mag_3": (0.074, 0.040, 0.010),
@@ -768,16 +912,15 @@ def empty_translation_for(category: str, empty_name: str, row: dict) -> Tuple[fl
             return mapping[empty_name]
     elif category in ("pouch", "holster", "radio"):
         rows = max(1, int(row.get("pals_rows") or 2))
-        height = max(0.095, rows * 0.048)
+        height = max(0.096, rows * 0.048)
         mapping = {
-            "zone_mount": (0.0, 0.0, -0.017),
+            "zone_mount": (0.0, 0.0, -0.015),
             "sock_mount": (0.0, height * 0.40, 0.010),
-            "port_pals_weave": (0.0, 0.0, -0.018),
+            "port_pals_weave": (0.0, 0.0, -0.016),
         }
         if empty_name in mapping:
             return mapping[empty_name]
 
-    # Deterministic prefix fallback for any future CSV empties
     if empty_name.startswith("zone_"):
         return (0.0, 0.0, 0.025)
     if empty_name.startswith("sock_"):
@@ -795,10 +938,8 @@ def pack_chunk(chunk_type: bytes, payload: bytes) -> bytes:
 
 
 def encode_glb(builder: TacticalModelBuilder, row: dict, empties: Sequence[str]) -> Tuple[bytes, int]:
-    """Serialize `TacticalModelBuilder` + Empty nodes into a valid glTF 2.0 GLB."""
     builder.ensure_all_slots_populated()
 
-    # Materials in exact declared slot order
     materials_json: List[dict] = []
     slot_to_mat_idx: Dict[str, int] = {}
     for slot in builder.allowed_slots:
@@ -810,7 +951,6 @@ def encode_glb(builder: TacticalModelBuilder, row: dict, empties: Sequence[str])
             }
         )
 
-    # Pack binary buffer across primitives (POSITION, NORMAL, TEXCOORD_0, INDICES)
     bin_chunks: List[bytes] = []
     buffer_views: List[dict] = []
     accessors: List[dict] = []
@@ -830,11 +970,9 @@ def encode_glb(builder: TacticalModelBuilder, row: dict, empties: Sequence[str])
         uv_bytes = struct.pack("<" + "f" * len(part.uvs), *part.uvs)
         idx_bytes = struct.pack("<" + "H" * len(part.indices), *part.indices)
 
-        # Pad index buffer to 4-byte boundary so next float bufferView stays aligned.
         idx_pad = (-len(idx_bytes)) % 4
         idx_bytes_padded = idx_bytes + (b"\x00" * idx_pad)
 
-        # POSITION
         bv_pos = len(buffer_views)
         buffer_views.append(
             {"buffer": 0, "byteOffset": byte_offset, "byteLength": len(pos_bytes), "target": 34962}
@@ -854,7 +992,6 @@ def encode_glb(builder: TacticalModelBuilder, row: dict, empties: Sequence[str])
             }
         )
 
-        # NORMAL
         bv_norm = len(buffer_views)
         buffer_views.append(
             {"buffer": 0, "byteOffset": byte_offset, "byteLength": len(norm_bytes), "target": 34962}
@@ -871,7 +1008,6 @@ def encode_glb(builder: TacticalModelBuilder, row: dict, empties: Sequence[str])
             }
         )
 
-        # TEXCOORD_0
         bv_uv = len(buffer_views)
         buffer_views.append(
             {"buffer": 0, "byteOffset": byte_offset, "byteLength": len(uv_bytes), "target": 34962}
@@ -888,7 +1024,6 @@ def encode_glb(builder: TacticalModelBuilder, row: dict, empties: Sequence[str])
             }
         )
 
-        # INDICES
         bv_idx = len(buffer_views)
         buffer_views.append(
             {"buffer": 0, "byteOffset": byte_offset, "byteLength": len(idx_bytes), "target": 34963}
@@ -922,7 +1057,6 @@ def encode_glb(builder: TacticalModelBuilder, row: dict, empties: Sequence[str])
     bin_data = b"".join(bin_chunks)
     category = row["category"]
 
-    # Root mesh node + child Empty nodes (or sibling root nodes; parented under root mesh keeps hierarchy clean).
     empty_nodes: List[dict] = []
     for empty_name in empties:
         tx, ty, tz = empty_translation_for(category, empty_name, row)
@@ -1040,7 +1174,7 @@ def main() -> None:
         rel = out_path.relative_to(REPO_ROOT)
         print(f"[{generated:02d}] {sku:32s} -> {rel} ({byte_len:6d} B, {tris:4d} tris)")
 
-    print(f"Generated {generated} Spec 05 seed .glb files from SSOT CSVs.")
+    print(f"Generated {generated} Operator-grade Spec 05 seed .glb files from SSOT CSVs.")
 
 
 if __name__ == "__main__":

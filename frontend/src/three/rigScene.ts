@@ -2,6 +2,7 @@ import {
   AmbientLight,
   Box3,
   BoxGeometry,
+  Camera,
   CatmullRomCurve3,
   Color,
   DirectionalLight,
@@ -11,6 +12,7 @@ import {
   HemisphereLight,
   LineBasicMaterial,
   LineSegments,
+  Matrix4,
   Mesh,
   Object3D,
   PlaneGeometry,
@@ -39,7 +41,6 @@ import type {
 import {
   buildArticulatedGearAsset,
   createPortMarkerMesh,
-  createSelectionRing,
   PALS_CELL_PITCH_M,
 } from "./geometryHelpers";
 import {
@@ -47,6 +48,14 @@ import {
   loadGlbTemplate,
   resolveGlbPath,
 } from "./gltfAssetLoader";
+import {
+  type CenterOfMassMetrics,
+  type GizmoAxis,
+  type ObbCaliperEntry,
+  type ProjectedCadCallout,
+  SpatialInstrumentationLayer,
+  TransformGizmo3D,
+} from "./instrumentation";
 import {
   assertAllowedMaterialSlot,
   createRigMaterialController,
@@ -56,6 +65,7 @@ import {
   type RigMaterialController,
 } from "./materials";
 import { buildObbFromLocalBox, type Obb3D, testObbOverlap } from "./obbCollision";
+import { buildOperatorMannequin } from "./operatorMannequin";
 
 export const ALL_RIG_ZONES: readonly RigZone[] = [
   "plate_carrier",
@@ -96,12 +106,28 @@ export type PickTarget =
       skuId: string;
     };
 
+export interface CursorProbeReadout {
+  worldMm: [number, number, number];
+  instanceId: string | null;
+  skuId: string | null;
+  materialSlot: string | null;
+  nirReflectance: number | null;
+}
+
+export interface RigTelemetrySummary {
+  cog: CenterOfMassMetrics | null;
+  triangleCount: number;
+  caliperCount: number;
+}
+
 export interface RigSceneOptions {
   selectedInstanceId: string | null;
   selectedZoneEmpty: string | null;
   pendingSku: string | null;
   nirAuditMode: boolean;
   visibleZones?: ZoneVisibilityMap;
+  showOperatorMannequin?: boolean;
+  showTransformGizmo?: boolean;
 }
 
 export interface RigReadinessMetrics {
@@ -370,6 +396,15 @@ export class TacticalRigScene {
   private onAssetsUpdated: (() => void) | null = null;
   private disposed = false;
 
+  private mannequinGroup!: Group;
+  private gizmo!: TransformGizmo3D;
+  private instrumentation!: SpatialInstrumentationLayer;
+  private lastCalipers: ObbCaliperEntry[] = [];
+  private lastCog: CenterOfMassMetrics | null = null;
+  private lastRigBox = new Box3();
+  private totalTriangleCount = 0;
+  private nirAuditActive = false;
+
   constructor() {
     this.scene = new Scene();
     this.scene.background = new Color("#080e1a");
@@ -388,8 +423,16 @@ export class TacticalRigScene {
     }
 
     this.setupLightingAndStudio();
+    this.mannequinGroup = buildOperatorMannequin(this.materials);
+    this.studioGroup.add(this.mannequinGroup);
+
+    this.gizmo = new TransformGizmo3D(this.materials);
+    this.instrumentation = new SpatialInstrumentationLayer(this.materials);
+
     this.scene.add(this.studioGroup);
     this.scene.add(this.rigRoot);
+    this.scene.add(this.instrumentation.group);
+    this.scene.add(this.gizmo.group);
   }
 
   public setOnAssetsUpdated(cb: (() => void) | null): void {
@@ -481,6 +524,11 @@ export class TacticalRigScene {
       ty + Math.sin(el) * radius,
       tz + Math.cos(az) * cosEl * radius
     );
+    this.instrumentation?.updateIrCone(
+      this.irSpotLight.position,
+      this.irSpotTarget.position,
+      this.nirAuditActive
+    );
   }
 
   public setIrSpotlightAngles(azimuthDeg: number, elevationDeg?: number): void {
@@ -499,6 +547,7 @@ export class TacticalRigScene {
   }
 
   public setNirAuditMode(enabled: boolean): void {
+    this.nirAuditActive = enabled;
     this.materials.setNirAuditMode(enabled);
     this.scene.background = new Color(enabled ? "#040912" : "#080e1a");
     this.irSpotLight.intensity = enabled ? 7.5 : 0.0;
@@ -507,6 +556,19 @@ export class TacticalRigScene {
     this.keyLight.intensity = enabled ? 0.42 : 2.05;
     this.rimLight.intensity = enabled ? 0.55 : 1.1;
     this.backFillLight.intensity = enabled ? 0.25 : 0.85;
+    this.instrumentation.updateIrCone(
+      this.irSpotLight.position,
+      this.irSpotTarget.position,
+      enabled
+    );
+  }
+
+  public setOperatorMannequinVisible(visible: boolean): void {
+    this.mannequinGroup.visible = visible;
+  }
+
+  public setTransformGizmoEnabled(enabled: boolean): void {
+    this.gizmo.setEnabled(enabled);
   }
 
   public setVisibleZones(zones: ZoneVisibilityMap): void {
@@ -988,6 +1050,10 @@ export class TacticalRigScene {
       });
     }
 
+    this.mannequinGroup.visible = options.showOperatorMannequin ?? true;
+    this.gizmo.setEnabled(options.showTransformGizmo ?? true);
+    this.nirAuditActive = options.nirAuditMode;
+
     // Update world matrices before computing OBBs, collisions, PortLinks, and bounds
     this.rigRoot.updateMatrixWorld(true);
     this.resolveObbCollisionsAndDecorations();
@@ -995,13 +1061,24 @@ export class TacticalRigScene {
     this.applyZoneVisibility();
     this.refreshPalsHoverColors();
 
-    // Update overall rig bounding geometry telemetry
+    // Update overall rig bounding geometry telemetry & triangles
     const rigBox = new Box3();
+    let tris = 0;
     for (const rec of this.placedById.values()) {
       for (const m of rec.gearMeshes) {
         rigBox.expandByObject(m);
+        const geo = m.geometry;
+        if (geo.index) {
+          tris += Math.round(geo.index.count / 3);
+        } else {
+          const pos = geo.getAttribute("position");
+          if (pos) tris += Math.round(pos.count / 3);
+        }
       }
     }
+    this.totalTriangleCount = tris;
+    this.lastRigBox.copy(rigBox);
+
     if (!rigBox.isEmpty()) {
       const s = rigBox.getSize(new Vector3());
       this.boundsValid = s.x > 0.01 && s.y > 0.01 && s.z > 0.01;
@@ -1012,6 +1089,8 @@ export class TacticalRigScene {
       this.boundsValid = false;
     }
 
+    this.refreshInstrumentationAndGizmo(options.selectedInstanceId);
+
     this.lastQueuedUrls = urlsNeeded;
     if (this.loadersReady && urlsNeeded.length > 0) {
       this.triggerGlbLoads(urlsNeeded);
@@ -1020,6 +1099,7 @@ export class TacticalRigScene {
 
   private resolveObbCollisionsAndDecorations(): void {
     const records = Array.from(this.placedById.values());
+    this.lastCalipers = [];
 
     // 1. Build world Box3 and SAT OBB for each node from its actual gear meshes
     for (const rec of records) {
@@ -1098,6 +1178,16 @@ export class TacticalRigScene {
           if (a.diagnosticMode === "normal") a.diagnosticMode = "amber_tolerance";
           if (b.diagnosticMode === "normal") b.diagnosticMode = "amber_tolerance";
         }
+
+        const ca = a.worldBox.getCenter(new Vector3());
+        const cb = b.worldBox.getCenter(new Vector3());
+        const depthMm = Math.round(overlap.penetrationDepthM * 1000);
+        this.lastCalipers.push({
+          pointA: ca,
+          pointB: cb,
+          severity: eitherRigid ? "red_rigid" : "amber_soft",
+          label: `${depthMm}mm ${eitherRigid ? "RIGID INTERFERENCE" : "SOFT COMPRESS"}`,
+        });
       }
     }
 
@@ -1154,13 +1244,6 @@ export class TacticalRigScene {
         shellMesh.position.copy(center);
         shellMesh.raycast = () => {};
         rec.visualGroup.add(shellMesh);
-      }
-
-      if (rec.selected) {
-        const ring = createSelectionRing(this.materials, rec.boundingSize);
-        ring.position.copy(center);
-        ring.raycast = () => {};
-        rec.visualGroup.add(ring);
       }
 
       if (rec.item?.material_coverage && rec.item.pals_footprint) {
@@ -1631,8 +1714,214 @@ export class TacticalRigScene {
 
   public getRigCenter(): Vector3 {
     const box = new Box3().setFromObject(this.rigRoot);
-    if (box.isEmpty()) return new Vector3(0, 0.34, 0);
+    if (box.isEmpty()) return new Vector3(0, 0.38, 0);
     return box.getCenter(new Vector3());
+  }
+
+  private refreshInstrumentationAndGizmo(selectedInstanceId: string | null): void {
+    // 1. Center of Mass across placed items weighted by grams
+    let totalGrams = 0;
+    let frontGrams = 0;
+    let rearGrams = 0;
+    const weightedPos = new Vector3();
+
+    for (const rec of this.placedById.values()) {
+      if (!this.visibleZones[rec.rigZone]) continue;
+      const g = Math.max(10, rec.item?.weight_grams ?? 100);
+      const c =
+        rec.worldBox && !rec.worldBox.isEmpty()
+          ? rec.worldBox.getCenter(new Vector3())
+          : rec.rootGroup.getWorldPosition(new Vector3());
+      weightedPos.addScaledVector(c, g);
+      totalGrams += g;
+      if (c.z >= 0) frontGrams += g;
+      else rearGrams += g;
+    }
+
+    if (totalGrams > 0) {
+      weightedPos.divideScalar(totalGrams);
+      this.lastCog = {
+        point: weightedPos,
+        totalGrams,
+        frontPct: Math.round((frontGrams / totalGrams) * 100),
+        rearPct: Math.round((rearGrams / totalGrams) * 100),
+      };
+    } else {
+      this.lastCog = null;
+    }
+
+    // 2. Selected instance brackets + gizmo binding + active zone/port pins
+    const selectedRec = selectedInstanceId
+      ? this.placedById.get(selectedInstanceId) ?? null
+      : null;
+
+    const anchorPins: Array<{
+      id: string;
+      label: string;
+      kind: "zone" | "port";
+      worldPos: Vector3;
+      normalDir: Vector3;
+    }> = [];
+
+    if (selectedRec && this.visibleZones[selectedRec.rigZone]) {
+      const selCenter =
+        selectedRec.worldBox && !selectedRec.worldBox.isEmpty()
+          ? selectedRec.worldBox.getCenter(new Vector3())
+          : selectedRec.rootGroup.getWorldPosition(new Vector3());
+
+      // Collect primary zone/socket pins on selected record (cap to crisp top 5)
+      let zonePins = 0;
+      for (const [emptyName, emptyObj] of selectedRec.empties.entries()) {
+        if (emptyName === "zone_mount" || emptyName.startsWith("sock_mag_")) continue;
+        const isPort = emptyName.startsWith("port_");
+        if (!isPort && zonePins >= 4) continue;
+        if (!isPort) zonePins += 1;
+
+        const wp = emptyObj.getWorldPosition(new Vector3());
+        const normal = wp.clone().sub(selCenter);
+        if (normal.lengthSq() < 1e-5) normal.set(0, 0, 1);
+        else normal.normalize();
+
+        anchorPins.push({
+          id: `${selectedRec.node.instance_id}_${emptyName}`,
+          label: emptyName,
+          kind: isPort ? "port" : "zone",
+          worldPos: wp,
+          normalDir: normal,
+        });
+      }
+
+      // Attach 3D Transform Gizmo at selected node's world pivot (proud of root torso face so axes stay clear)
+      const parentObj = selectedRec.rootGroup.parent;
+      const parentMat = parentObj
+        ? parentObj.matrixWorld.clone()
+        : new Matrix4();
+      const gizmoPivot = selCenter.clone();
+      if (selectedRec.isRoot) {
+        gizmoPivot.z += selectedRec.boundingSize[2] * 0.5 + 0.035;
+      }
+      this.gizmo.attachToTarget({
+        instanceId: selectedRec.node.instance_id,
+        worldPivot: gizmoPivot,
+        parentWorldMatrix: parentMat,
+        localPos: selectedRec.rootGroup.position.clone(),
+        localQuat: selectedRec.rootGroup.quaternion.clone(),
+      });
+    } else {
+      this.gizmo.attachToTarget(null);
+    }
+
+    const selectedLabel = selectedRec ? selectedRec.node.instance_id : null;
+
+    this.instrumentation.rebuild({
+      rigBox: this.lastRigBox,
+      selectedBox:
+        selectedRec && this.visibleZones[selectedRec.rigZone] && selectedRec.worldBox
+          ? selectedRec.worldBox
+          : null,
+      selectedLabel,
+      selectedInstanceId,
+      cog: this.lastCog,
+      anchorPins,
+      calipers: this.lastCalipers,
+      nirAuditMode: this.nirAuditActive,
+      irLightPos: this.irSpotLight.position.clone(),
+      irTargetPos: this.irSpotTarget.position.clone(),
+    });
+  }
+
+  public pickGizmoAxis(
+    ndcX: number,
+    ndcY: number,
+    camera: Camera
+  ): GizmoAxis | null {
+    return this.gizmo.pickHandle(ndcX, ndcY, camera);
+  }
+
+  public setGizmoHoveredAxis(axis: GizmoAxis | null): void {
+    this.gizmo.setHoveredAxis(axis);
+  }
+
+  public beginGizmoDrag(
+    axis: GizmoAxis,
+    ndcX: number,
+    ndcY: number,
+    camera: Camera
+  ): boolean {
+    return this.gizmo.beginDrag(axis, ndcX, ndcY, camera);
+  }
+
+  public updateGizmoDrag(
+    ndcX: number,
+    ndcY: number,
+    camera: Camera
+  ): {
+    instanceId: string;
+    transform: [number, number, number, number, number, number, number];
+  } | null {
+    const transform = this.gizmo.updateDrag(ndcX, ndcY, camera);
+    const id = this.gizmo.getTargetInstanceId();
+    if (!transform || !id) return null;
+    const rec = this.placedById.get(id);
+    if (rec) {
+      rec.rootGroup.position.set(transform[0], transform[1], transform[2]);
+      rec.rootGroup.updateMatrixWorld(true);
+    }
+    return { instanceId: id, transform };
+  }
+
+  public endGizmoDrag(): void {
+    this.gizmo.endDrag();
+  }
+
+  public isGizmoDragging(): boolean {
+    return this.gizmo.isDragging();
+  }
+
+  public probeCursor(
+    ndcX: number,
+    ndcY: number,
+    camera: Camera
+  ): CursorProbeReadout | null {
+    this.ndc.set(ndcX, ndcY);
+    this.raycaster.setFromCamera(this.ndc, camera);
+    const visibleGear = this.pickables.filter(
+      (m) => m.userData?.pickKind === "instance" && isObjectEffectivelyVisible(m)
+    );
+    const hits = this.raycaster.intersectObjects(visibleGear, false);
+    if (hits.length === 0) return null;
+
+    const hit = hits[0];
+    const d = hit.object.userData ?? {};
+    const instanceId = d.instanceId ? String(d.instanceId) : null;
+    const rec = instanceId ? this.placedById.get(instanceId) : undefined;
+    return {
+      worldMm: [
+        Math.round(hit.point.x * 1000),
+        Math.round(hit.point.y * 1000),
+        Math.round(hit.point.z * 1000),
+      ],
+      instanceId,
+      skuId: d.skuId ? String(d.skuId) : null,
+      materialSlot: d.materialSlot ? String(d.materialSlot) : null,
+      nirReflectance: rec ? Math.round(rec.nirReflectance * 100) : null,
+    };
+  }
+
+  public projectCadCallouts(
+    camera: Camera,
+    width: number,
+    height: number
+  ): ProjectedCadCallout[] {
+    return this.instrumentation.projectCallouts(camera, width, height);
+  }
+
+  public getTelemetrySummary(): RigTelemetrySummary {
+    return {
+      cog: this.lastCog,
+      triangleCount: this.totalTriangleCount,
+      caliperCount: this.lastCalipers.length,
+    };
   }
 
   public dispose(): void {
@@ -1652,6 +1941,8 @@ export class TacticalRigScene {
         disposeObjectSubtree(child);
       }
     }
+    this.gizmo.dispose();
+    this.instrumentation.dispose();
     disposeObjectSubtree(this.studioGroup);
     this.materials.dispose();
   }

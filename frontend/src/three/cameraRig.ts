@@ -14,11 +14,11 @@ const PRESET_COORDS: Record<
   CameraViewPreset,
   { theta: number; phi: number; radius: number; targetY: number }
 > = {
-  front: { theta: 0, phi: Math.PI * 0.44, radius: 1.18, targetY: 0.34 },
-  rear: { theta: Math.PI, phi: Math.PI * 0.44, radius: 1.18, targetY: 0.34 },
-  left: { theta: -Math.PI / 2, phi: Math.PI * 0.45, radius: 1.18, targetY: 0.34 },
-  right: { theta: Math.PI / 2, phi: Math.PI * 0.45, radius: 1.18, targetY: 0.34 },
-  iso: { theta: 0.56, phi: 1.12, radius: 1.28, targetY: 0.34 },
+  front: { theta: 0, phi: Math.PI * 0.44, radius: 1.32, targetY: 0.38 },
+  rear: { theta: Math.PI, phi: Math.PI * 0.44, radius: 1.32, targetY: 0.38 },
+  left: { theta: -Math.PI / 2, phi: Math.PI * 0.45, radius: 1.32, targetY: 0.38 },
+  right: { theta: Math.PI / 2, phi: Math.PI * 0.45, radius: 1.32, targetY: 0.38 },
+  iso: { theta: 0.56, phi: 1.12, radius: 1.38, targetY: 0.38 },
 };
 
 const MIN_RADIUS = 0.42;
@@ -34,10 +34,10 @@ const CLICK_DRAG_THRESHOLD_PX = 5;
  */
 export class TacticalCameraRig {
   public readonly camera: PerspectiveCamera;
-  private readonly currentSpherical = new Spherical(1.28, 1.12, 0.56);
-  private readonly desiredSpherical = new Spherical(1.28, 1.12, 0.56);
-  private readonly currentTarget = new Vector3(0, 0.34, 0);
-  private readonly desiredTarget = new Vector3(0, 0.34, 0);
+  private readonly currentSpherical = new Spherical(1.38, 1.12, 0.56);
+  private readonly desiredSpherical = new Spherical(1.38, 1.12, 0.56);
+  private readonly currentTarget = new Vector3(0, 0.38, 0);
+  private readonly desiredTarget = new Vector3(0, 0.38, 0);
   private readonly scratchOffset = new Vector3();
   private readonly scratchRight = new Vector3();
   private readonly scratchUp = new Vector3();

@@ -304,8 +304,9 @@ export function createRigMaterialController(): RigMaterialController {
       diagDayColor = mix(dayColorNode, red, float(0.68));
       diagDayEmissive = red.mul(pulse.mul(0.45));
     } else if (spec.selected) {
+      // Subtle rim highlight only; crisp 8-corner CAD brackets handle selection framing
       const cyan = tslColor(new Color(DIAGNOSTIC_COLORS.accentCyanHex));
-      diagDayEmissive = cyan.mul(0.16);
+      diagDayEmissive = cyan.mul(0.02);
     }
 
     // --- 3. White-Phosphor P22/P45 NIR Diagnostic Audit Mode ----------------

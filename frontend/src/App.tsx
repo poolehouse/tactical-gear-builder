@@ -144,6 +144,9 @@ export function App() {
   const v5PendingSku = useBuildStore((s) => s.pendingSku);
   const nirAuditMode = useBuildStore((s) => s.nirAuditMode);
   const visibleZones = useBuildStore((s) => s.visibleZones);
+  const showOperatorMannequin = useBuildStore((s) => s.showOperatorMannequin);
+  const showTransformGizmo = useBuildStore((s) => s.showTransformGizmo);
+  const showCadCallouts = useBuildStore((s) => s.showCadCallouts);
   const quotesBySku = useBuildStore((s) => s.quotesBySku);
   const quotesLoading = useBuildStore((s) => s.quotesLoading);
   const savedBuildId = useBuildStore((s) => s.savedBuildId);
@@ -160,11 +163,15 @@ export function App() {
   const placeV5Node = useBuildStore((s) => s.placeNode);
   const removeV5Node = useBuildStore((s) => s.removeNode);
   const setNodeOverride = useBuildStore((s) => s.setNodeOverride);
+  const setNodeOverrideTransform = useBuildStore((s) => s.setNodeOverrideTransform);
   const setVendorPin = useBuildStore((s) => s.setVendorPin);
   const applyAdapterSuggestion = useBuildStore((s) => s.applyAdapterSuggestion);
   const addPortLink = useBuildStore((s) => s.addPortLink);
   const removePortLink = useBuildStore((s) => s.removePortLink);
   const toggleNirAudit = useBuildStore((s) => s.toggleNirAudit);
+  const toggleOperatorMannequin = useBuildStore((s) => s.toggleOperatorMannequin);
+  const toggleTransformGizmo = useBuildStore((s) => s.toggleTransformGizmo);
+  const toggleCadCallouts = useBuildStore((s) => s.toggleCadCallouts);
   const toggleZoneVisibility = useBuildStore((s) => s.toggleZoneVisibility);
   const setV5Rules = useBuildStore((s) => s.setRules);
   const setV5Colorway = useBuildStore((s) => s.setColorway);
@@ -1128,6 +1135,13 @@ export function App() {
                 pendingSku={v5PendingSku}
                 nirAuditMode={nirAuditMode}
                 visibleZones={visibleZones}
+                showOperatorMannequin={showOperatorMannequin}
+                showTransformGizmo={showTransformGizmo}
+                showCadCallouts={showCadCallouts}
+                onToggleOperatorMannequin={() => toggleOperatorMannequin()}
+                onToggleTransformGizmo={() => toggleTransformGizmo()}
+                onToggleCadCallouts={() => toggleCadCallouts()}
+                onOverrideTransform={setNodeOverrideTransform}
                 onReadinessChange={setViewportReadiness}
                 onSelectInstance={(id) => setV5SelectedInstance(id)}
                 onSelectZone={(parentId, zoneEmpty) =>

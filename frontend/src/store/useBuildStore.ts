@@ -320,6 +320,9 @@ export interface BuildStoreState {
   pendingSku: string | null;
   nirAuditMode: boolean;
   visibleZones: Record<RigZone, boolean>;
+  showOperatorMannequin: boolean;
+  showTransformGizmo: boolean;
+  showCadCallouts: boolean;
   quotesBySku: Record<string, QuotesResponseV5>;
   quotesLoading: boolean;
   savedBuildId: string | null;
@@ -343,6 +346,10 @@ export interface BuildStoreState {
   ) => PlacementValidationV5 | null;
   removeNode: (instanceId: string) => void;
   setNodeOverride: (instanceId: string, enabled: boolean) => void;
+  setNodeOverrideTransform: (
+    instanceId: string,
+    transform: [number, number, number, number, number, number, number] | null
+  ) => void;
   setVendorPin: (instanceId: string, pin: VendorPin) => void;
   applyAdapterSuggestion: (
     targetInstanceId: string,
@@ -351,6 +358,9 @@ export interface BuildStoreState {
   addPortLink: (link: PortLink) => void;
   removePortLink: (index: number) => void;
   toggleNirAudit: (enabled?: boolean) => void;
+  toggleOperatorMannequin: (visible?: boolean) => void;
+  toggleTransformGizmo: (enabled?: boolean) => void;
+  toggleCadCallouts: (visible?: boolean) => void;
   toggleZoneVisibility: (zone: RigZone, visible?: boolean) => void;
   setAllZonesVisible: (visible: boolean) => void;
   setRules: (rules: V5RegulationRule[]) => void;
@@ -381,6 +391,9 @@ export const useBuildStore = create<BuildStoreState>((set, get) => ({
   pendingSku: null,
   nirAuditMode: false,
   visibleZones: { ...DEFAULT_VISIBLE_ZONES },
+  showOperatorMannequin: true,
+  showTransformGizmo: true,
+  showCadCallouts: true,
   quotesBySku: {},
   quotesLoading: false,
   savedBuildId: null,
@@ -601,6 +614,18 @@ export const useBuildStore = create<BuildStoreState>((set, get) => ({
     set({ build: nextBuild, evaluation, lastError: null });
   },
 
+  setNodeOverrideTransform: (instanceId, transform) => {
+    const { build, catalogV5, quotesBySku } = get();
+    const nextNodes = mapNodes(build.nodes, (node) =>
+      node.instance_id === instanceId
+        ? { ...node, override_transform: transform }
+        : node
+    );
+    const nextBuild: BuildTreeV5 = { ...build, nodes: nextNodes };
+    const evaluation = runEvaluateWasm(nextBuild, catalogV5, quotesBySku);
+    set({ build: nextBuild, evaluation, lastError: null });
+  },
+
   setVendorPin: (instanceId, pin) => {
     const { build, catalogV5, quotesBySku } = get();
     const nextNodes = mapNodes(build.nodes, (node) =>
@@ -713,6 +738,24 @@ export const useBuildStore = create<BuildStoreState>((set, get) => ({
   toggleNirAudit: (enabled) =>
     set((state) => ({
       nirAuditMode: enabled !== undefined ? enabled : !state.nirAuditMode,
+    })),
+
+  toggleOperatorMannequin: (visible) =>
+    set((state) => ({
+      showOperatorMannequin:
+        visible !== undefined ? visible : !state.showOperatorMannequin,
+    })),
+
+  toggleTransformGizmo: (enabled) =>
+    set((state) => ({
+      showTransformGizmo:
+        enabled !== undefined ? enabled : !state.showTransformGizmo,
+    })),
+
+  toggleCadCallouts: (visible) =>
+    set((state) => ({
+      showCadCallouts:
+        visible !== undefined ? visible : !state.showCadCallouts,
     })),
 
   toggleZoneVisibility: (zone, visible) =>
