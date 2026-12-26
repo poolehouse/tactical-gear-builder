@@ -25,7 +25,9 @@ pub mod interfaces;
 pub mod loadout;
 pub mod pricing;
 pub mod regulation;
+pub mod schema;
 pub mod spatial;
+pub mod v5;
 
 pub use catalog::Catalog;
 pub use graph::{
@@ -46,6 +48,15 @@ pub use pricing::{Colorway, VendorOffer, best_offer, effective_price_cents, savi
 pub use regulation::{
     ComplianceIssue, ComplianceRecommendation, ComplianceReport, ComplianceRuleCode,
     OperationalRole, PresetApplyError, PresetPlacement, RegulationPolicy, RolePreset,
-    apply_preset, evaluate_compliance,
+    TypedRegulationRule, apply_preset, evaluate_compliance,
 };
 pub use spatial::{AnchorBox2D, PalsMatrix, SpatialError};
+pub use v5::{
+    BomLineItemV5, BuildEvaluationV5, MAX_ADAPTER_BFS_DEPTH, NodeEvaluationV5, PalsBitmaskGrid,
+    PalsPlacementCheck, PlacementValidationV5, PortLinkError, PortLinkValidation,
+    SuasFitmentStatus, TIGHT_FIT_CLEARANCE_THRESHOLD_MM, V5SolverError,
+    built_in_sop_presets_v5, default_v5_adapters, default_v5_catalog, evaluate_build_v5,
+    evaluate_suas_fitment, evaluate_suas_specs_fitment, export_bom_csv_v5,
+    export_bom_markdown_v5, format_cents_usd, suggest_adapters_v5, validate_placement_v5,
+    validate_port_links,
+};

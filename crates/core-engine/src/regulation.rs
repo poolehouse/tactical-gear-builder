@@ -17,6 +17,9 @@ use crate::graph::{
 };
 use crate::loadout::{CHILD_LAYER, LoadoutDraft, LoadoutError};
 use crate::pricing::Colorway;
+use crate::schema::v5::{
+    ComplianceTier, InterfaceStandard as V5InterfaceStandard, NirStatus, V5RegulationRule,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -84,6 +87,9 @@ impl OperationalRole {
     }
 }
 
+/// Spec 05 typed regulation rule predicate.
+pub type TypedRegulationRule = V5RegulationRule;
+
 // --- report model ----------------------------------------------------------------
 
 /// Typed rule code for one compliance violation or recommendation, with
@@ -144,6 +150,93 @@ pub enum ComplianceRuleCode {
     ProneProfileStacking {
         /// The child slot path carrying the stacked pouch.
         slot_id: String,
+    },
+    /// An item in a Spec 05 build fails a `RequireComplianceTier` rule.
+    ComplianceTierViolation {
+        /// Node instance id.
+        instance_id: String,
+        /// Item SKU.
+        sku_id: String,
+        /// Actual compliance tier of the item.
+        found: ComplianceTier,
+        /// Tiers permitted by the rule.
+        allowed: Vec<ComplianceTier>,
+    },
+    /// An item in a Spec 05 build fails a `RequireNirCompliant` rule.
+    NirComplianceViolation {
+        /// Node instance id.
+        instance_id: String,
+        /// Item SKU.
+        sku_id: String,
+        /// Item NIR status.
+        status: NirStatus,
+        /// Whether wrapped compliance was enabled.
+        allow_wrapped: bool,
+    },
+    /// Total Spec 05 build weight exceeds `MaxTotalWeightGrams`.
+    MaxTotalWeightExceeded {
+        /// Maximum allowed weight in grams.
+        max_grams: u32,
+        /// Actual total weight in grams.
+        actual_grams: u32,
+    },
+    /// Total `field_expedient_override` placements exceed `MaxOverridePlacements`.
+    MaxOverridePlacementsExceeded {
+        /// Maximum allowed override placements.
+        max_overrides: u8,
+        /// Actual override placements in the build.
+        actual_overrides: u8,
+    },
+    /// A cross-interface mount has no valid <= 4-hop adapter chain (or is unbridged).
+    InvalidAdapterChain {
+        /// Node instance id.
+        instance_id: String,
+        /// Item SKU.
+        sku_id: String,
+        /// Parent zone interface.
+        from_interface: V5InterfaceStandard,
+        /// Child attachment interface.
+        to_interface: V5InterfaceStandard,
+    },
+    /// An sUAS payload exceeds its `InternalBay` dimensions.
+    SuasEnvelopeExceeded {
+        /// Node instance id.
+        instance_id: String,
+        /// Item SKU.
+        sku_id: String,
+        /// Per-axis overflow in millimeters (sorted axes).
+        overflow_mm: [u32; 3],
+    },
+    /// An sUAS payload fits with less than 5 mm clearance on at least one axis.
+    SuasTightFit {
+        /// Node instance id.
+        instance_id: String,
+        /// Item SKU.
+        sku_id: String,
+        /// Minimum sorted-axis clearance in millimeters.
+        min_clearance_mm: u32,
+    },
+    /// A logical `PortLink` failed connector type or direction validation.
+    InvalidPortLink {
+        /// Source instance id.
+        from_instance: String,
+        /// Source port id.
+        from_port: String,
+        /// Target instance id.
+        to_instance: String,
+        /// Target port id.
+        to_port: String,
+        /// Failure detail.
+        reason: String,
+    },
+    /// A PALS placement collided with occupied or blocked cells without override.
+    PalsPlacementCollision {
+        /// Node instance id.
+        instance_id: String,
+        /// Item SKU.
+        sku_id: String,
+        /// Exact colliding `(col, row)` cells.
+        colliding_cells: Vec<(u8, u8)>,
     },
 }
 

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Spec 05 bootstrap config. Switch to spec05-data before Phase 0 execution.
+  "default_agent": "spec05-bootstrap",
+  "agents": {
+    "spec05-bootstrap": {
+      "description": "Pre-Phase-0 bootstrap only. May edit scaffolding/boundary files; do not implement Spec 05 solvers/UI logic.",
+      "mode": "primary",
+      "permission": {
+        "read": {
+          "*": "allow"
+        },
+        "edit": {
+          "*": "deny",
+          "AGENTS.md": "allow",
+          "CLAUDE.md": "allow",
+          "opencode.jsonc": "allow",
+          ".opencode/**": "allow",
+          ".omp/**": "allow",
+          ".agents/rules/**": "allow",
+          "docs/**": "allow",
+          "scripts/**": "allow",
+          "crates/*/AGENTS.md": "allow",
+          "frontend/AGENTS.md": "allow",
+          "crates/data-ingest/data/**": "allow",
+          "crates/store/migrations/**": "allow",
+          "crates/core-engine/src/schema/**": "allow",
+          "crates/core-engine/src/lib.rs": "allow",
+          "frontend/public/models/**": "allow",
+          "frontend/prototypes/**": "allow"
+        }
+      }
+    },
+    "spec05-data": {
+      "description": "Spec 05 Phase 0 data/migrations/docs lane. No core-engine/wasm/frontend src edits.",
+      "mode": "primary",
+      "permission": {
+        "read": {
+          "*": "allow"
+        },
+        "edit": {
+          "*": "deny",
+          "crates/data-ingest/data/**": "allow",
+          "crates/store/migrations/**": "allow",
+          "docs/**": "allow",
+          "scripts/setup_worktrees.sh": "allow"
+        }
+      }
+    }
+  }
+}
