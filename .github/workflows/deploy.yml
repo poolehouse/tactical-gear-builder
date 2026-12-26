@@ -53,8 +53,8 @@ jobs:
       - name: Build frontend
         run: npm run build
         working-directory: frontend
-      - name: Run Playwright E2E canvas seam tests
-        run: npm install --no-save playwright && node tests/placement.spec.mjs
+      - name: Run Playwright E2E tests (Spec 04 + Spec 05 3D)
+        run: npm install --no-save playwright && npm run test:e2e
         working-directory: frontend
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

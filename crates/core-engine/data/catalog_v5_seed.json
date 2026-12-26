@@ -1,0 +1,2248 @@
+{
+  "items": [
+    {
+      "sku_id": "crye-jpc-2-0",
+      "name": "Crye Precision JPC 2.0",
+      "brand": "Crye Precision",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 581,
+      "msrp_cents": 24100,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "crye_zip8",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "crye-jpc-2-0",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/crye_jpc_2_0.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 581,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "crye-avs-plate-carrier",
+      "name": "Crye Precision AVS Plate Carrier",
+      "brand": "Crye Precision",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 1021,
+      "msrp_cents": 32000,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "ucas_zip10",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "crye-avs-plate-carrier",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/crye_avs_plate_carrier.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 1021,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "ferro-fcpc-v5",
+      "name": "Ferro Concepts FCPC V5",
+      "brand": "Ferro Concepts",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 680,
+      "msrp_cents": 25200,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "ucas_zip10",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "ferro-fcpc-v5",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/ferro_fcpc_v5.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 680,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "ferro-slickster",
+      "name": "Ferro Concepts Slickster",
+      "brand": "Ferro Concepts",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 454,
+      "msrp_cents": 16400,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 4
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "ferro-slickster",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/ferro_slickster.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 454,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "spiritus-lv119-overt",
+      "name": "Spiritus Systems LV-119 Overt",
+      "brand": "Spiritus Systems",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 624,
+      "msrp_cents": 19850,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "spiritus_lv119_zip",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "spiritus-lv119-overt",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/spiritus_lv119_overt.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 624,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "spiritus-lv119-covert",
+      "name": "Spiritus Systems LV-119 Covert",
+      "brand": "Spiritus Systems",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 539,
+      "msrp_cents": 18950,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 5
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "spiritus-lv119-covert",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/spiritus_lv119_covert.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 539,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "shaw-arc-v2",
+      "name": "Shaw Concepts ARC V2",
+      "brand": "Shaw Concepts",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 794,
+      "msrp_cents": 46500,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "ucas_zip10",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "shaw-arc-v2",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/shaw_arc_v2.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 794,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "mayflower-apc",
+      "name": "Velocity Systems Mayflower APC",
+      "brand": "Velocity Systems",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 794,
+      "msrp_cents": 24800,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "mayflower-apc",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/mayflower_apc.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 794,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "hrt-hrac",
+      "name": "HRT HRAC",
+      "brand": "HRT Tactical",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 765,
+      "msrp_cents": 29900,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "ucas_zip10",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "hrt-hrac",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/hrt_hrac.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 765,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_rear",
+          "zone_cummerbund_left",
+          "zone_cummerbund_right",
+          "sock_placard",
+          "sock_back_panel",
+          "port_zipper_front",
+          "port_zipper_rear"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "spiritus-mk4-micro-fight",
+      "name": "Spiritus Systems Micro Fight Mk4 Chest Rig",
+      "brand": "Spiritus Systems",
+      "category": "chest_rig",
+      "rig_zone": "chest_rig",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 340,
+      "msrp_cents": 11600,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 4,
+          "pals_rows": 4
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "spiritus-mk4-micro-fight",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/spiritus_mk4_micro_fight.glb",
+        "rig_zone": "chest_rig",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 340,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_harness",
+          "sock_placard"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "ferro-chesty-rig-mini",
+      "name": "Ferro Concepts Chesty Rig Mini",
+      "brand": "Ferro Concepts",
+      "category": "chest_rig",
+      "rig_zone": "chest_rig",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 283,
+      "msrp_cents": 9800,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 4,
+          "pals_rows": 4
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "ferro-chesty-rig-mini",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/ferro_chesty_rig_mini.glb",
+        "rig_zone": "chest_rig",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 283,
+        "required_empties": [
+          "zone_mount",
+          "zone_front",
+          "zone_harness",
+          "sock_placard"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "esstac-kywi-556-double",
+      "name": "Esstac 5.56 Double KYWI Pouch",
+      "brand": "Esstac",
+      "category": "pouch",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 119,
+      "msrp_cents": 5500,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 2,
+        "rows": 2
+      },
+      "manifest": {
+        "sku_id": "esstac-kywi-556-double",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/esstac_kywi_556_double.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 119,
+        "required_empties": [
+          "zone_mount",
+          "sock_mag_1",
+          "sock_mag_2",
+          "sock_mag_3",
+          "port_zipper_mount"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        {
+          "RifleMagCapacity": 2
+        }
+      ]
+    },
+    {
+      "sku_id": "esstac-kywi-9mm-double",
+      "name": "Esstac 9mm Double KYWI Pouch",
+      "brand": "Esstac",
+      "category": "pouch",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 68,
+      "msrp_cents": 3900,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 2,
+        "rows": 2
+      },
+      "manifest": {
+        "sku_id": "esstac-kywi-9mm-double",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/esstac_kywi_9mm_double.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 68,
+        "required_empties": [
+          "zone_mount",
+          "sock_mount",
+          "port_pals_weave"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "esstac-556-triple-kywi-placard",
+      "name": "Esstac 5.56 Triple KYWI Placard",
+      "brand": "Esstac",
+      "category": "placard",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 181,
+      "msrp_cents": 6900,
+      "mount_interface": "swift_clip1_inch",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_placard_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 3
+        }
+      ],
+      "manifest": {
+        "sku_id": "esstac-556-triple-kywi-placard",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/esstac_556_triple_kywi_placard.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 181,
+        "required_empties": [
+          "zone_mount",
+          "sock_mag_1",
+          "sock_mag_2",
+          "sock_mag_3",
+          "port_zipper_mount"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        {
+          "RifleMagCapacity": 3
+        }
+      ]
+    },
+    {
+      "sku_id": "spiritus-556-single-kywi",
+      "name": "Spiritus Systems 5.56 Single KYWI Insert",
+      "brand": "Spiritus Systems",
+      "category": "pouch",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 34,
+      "msrp_cents": 1800,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 1,
+        "rows": 2
+      },
+      "manifest": {
+        "sku_id": "spiritus-556-single-kywi",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/spiritus_556_single_kywi.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 34,
+        "required_empties": [
+          "zone_mount",
+          "sock_mount",
+          "port_pals_weave"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        {
+          "RifleMagCapacity": 1
+        }
+      ]
+    },
+    {
+      "sku_id": "axl-avp-ktar-3s",
+      "name": "AXL Advanced AVP KTAR 3-Strap Adapter",
+      "brand": "AXL Advanced",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "non_nir",
+      "default_nir_reflectance": 0.0,
+      "material_rigidity": "rigid",
+      "weight_grams": 57,
+      "msrp_cents": 5700,
+      "mount_interface": "velcro_loop_field",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "axl-avp-ktar-3s",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/axl_avp_ktar_3s.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "rigid",
+        "weight_grams": 57,
+        "required_empties": [
+          "zone_mount",
+          "sock_mount",
+          "port_interface"
+        ],
+        "required_material_slots": [
+          "webbing",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.0,
+        "nir_status": "non_nir",
+        "mil_dtl_32439b_compliant": false
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "ferro-back-panel-banger",
+      "name": "Ferro Concepts Back Panel Banger",
+      "brand": "Ferro Concepts",
+      "category": "back_panel",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 227,
+      "msrp_cents": 9900,
+      "mount_interface": "ucas_zip10",
+      "manifest": {
+        "sku_id": "ferro-back-panel-banger",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/ferro_back_panel_banger.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 227,
+        "required_empties": [
+          "zone_mount",
+          "sock_mount",
+          "port_zipper_mount"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        "BreachingOrOrdnance"
+      ]
+    },
+    {
+      "sku_id": "bcs-smg-double-pouch",
+      "name": "Beez Combat Systems SMG Double Pouch",
+      "brand": "Beez Combat Systems",
+      "category": "pouch",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 108,
+      "msrp_cents": 4200,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 2,
+        "rows": 3
+      },
+      "manifest": {
+        "sku_id": "bcs-smg-double-pouch",
+        "render_ready": true,
+        "glb_path": "frontend/public/models/bcs_smg_double_pouch.glb",
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 108,
+        "required_empties": [
+          "zone_mount",
+          "sock_mount",
+          "port_pals_weave"
+        ],
+        "required_material_slots": [
+          "fabric_main",
+          "webbing",
+          "velcro",
+          "hardware_polymer"
+        ],
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        "AdminAtakUtility"
+      ]
+    },
+    {
+      "sku_id": "lindnerhof-taktik-mx042",
+      "name": "Lindnerhof Taktik Panel MX042",
+      "brand": "Lindnerhof",
+      "category": "back_panel",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "nato_allied",
+      "berry_compliant": true,
+      "made_in_country": "DE",
+      "nir_status": "manufacturer_stated_nir",
+      "default_nir_reflectance": 0.5,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 397,
+      "msrp_cents": 18900,
+      "mount_interface": "ucas_zip10",
+      "manifest": {
+        "sku_id": "lindnerhof-taktik-mx042",
+        "render_ready": false,
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 397,
+        "default_nir_reflectance": 0.5,
+        "nir_status": "manufacturer_stated_nir"
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "savotta-jaakari-m",
+      "name": "Savotta Jääkäri M Backpack",
+      "brand": "Savotta",
+      "category": "pack",
+      "rig_zone": "pack",
+      "compliance_tier": "nato_allied",
+      "berry_compliant": true,
+      "made_in_country": "FI",
+      "nir_status": "manufacturer_stated_nir",
+      "default_nir_reflectance": 0.5,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 1999,
+      "msrp_cents": 36500,
+      "mount_interface": "pals1_inch",
+      "manifest": {
+        "sku_id": "savotta-jaakari-m",
+        "render_ready": false,
+        "rig_zone": "pack",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 1999,
+        "default_nir_reflectance": 0.5,
+        "nir_status": "manufacturer_stated_nir"
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "direct-action-spitfire-mk2",
+      "name": "Direct Action Spitfire MK2 Plate Carrier",
+      "brand": "Direct Action",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "nato_allied",
+      "berry_compliant": true,
+      "made_in_country": "PL",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 850,
+      "msrp_cents": 32900,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "ucas_zip10",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "direct-action-spitfire-mk2",
+        "render_ready": false,
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 850,
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "husar-kirys",
+      "name": "Husar Kirys Plate Carrier",
+      "brand": "Husar",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "nato_allied",
+      "berry_compliant": true,
+      "made_in_country": "PL",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 822,
+      "msrp_cents": 31500,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "ucas_zip10",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "husar-kirys",
+        "render_ready": false,
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 822,
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "hsgi-taco-556",
+      "name": "HSGI Polymer TACO 5.56",
+      "brand": "HSGI",
+      "category": "pouch",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "requires_wrap",
+      "default_nir_reflectance": 0.1,
+      "material_rigidity": "rigid",
+      "weight_grams": 79,
+      "msrp_cents": 4700,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 1,
+        "rows": 2
+      },
+      "mount_zones": [
+        {
+          "zone_empty": "zone_wrap",
+          "interface": "velcro_loop_field",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "hsgi-taco-556",
+        "render_ready": false,
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "rigid",
+        "weight_grams": 79,
+        "default_nir_reflectance": 0.1,
+        "nir_status": "requires_wrap",
+        "mil_dtl_32439b_compliant": false
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        {
+          "RifleMagCapacity": 1
+        }
+      ]
+    },
+    {
+      "sku_id": "firstspear-tubes-cummerbund",
+      "name": "FirstSpear Tubes Cummerbund",
+      "brand": "FirstSpear",
+      "category": "cummerbund",
+      "rig_zone": "battle_belt",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 340,
+      "msrp_cents": 18600,
+      "mount_interface": "first_spear_tubes",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_cummerbund_front",
+          "interface": "pals1_inch",
+          "pals_cols": 4,
+          "pals_rows": 3
+        }
+      ],
+      "manifest": {
+        "sku_id": "firstspear-tubes-cummerbund",
+        "render_ready": false,
+        "rig_zone": "battle_belt",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 340,
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "skd-pig-rrf",
+      "name": "SKD PIG RRF Plate Carrier",
+      "brand": "SKD Tactical",
+      "category": "plate_carrier",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 850,
+      "msrp_cents": 28900,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 6,
+          "pals_rows": 6
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "skd-pig-rrf",
+        "render_ready": false,
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 850,
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "blue-force-gear-ten-speed-m4",
+      "name": "Blue Force Gear Ten-Speed M4 Double",
+      "brand": "BFG",
+      "category": "pouch",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 45,
+      "msrp_cents": 4500,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 2,
+        "rows": 2
+      },
+      "manifest": {
+        "sku_id": "blue-force-gear-ten-speed-m4",
+        "render_ready": false,
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 45,
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        {
+          "RifleMagCapacity": 2
+        }
+      ]
+    },
+    {
+      "sku_id": "trex-arms-ragnarok-holster",
+      "name": "T.REX ARMS Ragnarok Holster",
+      "brand": "T.REX ARMS",
+      "category": "holster",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "non_nir",
+      "default_nir_reflectance": 0.0,
+      "material_rigidity": "rigid",
+      "weight_grams": 142,
+      "msrp_cents": 9500,
+      "mount_interface": "pals1_inch",
+      "manifest": {
+        "sku_id": "trex-arms-ragnarok-holster",
+        "render_ready": false,
+        "rig_zone": "plate_carrier",
+        "material_rigidity": "rigid",
+        "weight_grams": 142,
+        "default_nir_reflectance": 0.0,
+        "nir_status": "non_nir",
+        "mil_dtl_32439b_compliant": false
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "tactical-tailor-fight-light-mav",
+      "name": "Tactical Tailor Fight Light MAV",
+      "brand": "Tactical Tailor",
+      "category": "chest_rig",
+      "rig_zone": "chest_rig",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 510,
+      "msrp_cents": 15900,
+      "mount_zones": [
+        {
+          "zone_empty": "zone_front",
+          "interface": "pals1_inch",
+          "pals_cols": 8,
+          "pals_rows": 4
+        },
+        {
+          "zone_empty": "sock_placard",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "port_zipper_rear",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        },
+        {
+          "zone_empty": "zone_cummerbund_left",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "manifest": {
+        "sku_id": "tactical-tailor-fight-light-mav",
+        "render_ready": false,
+        "rig_zone": "chest_rig",
+        "material_rigidity": "soft_goods",
+        "weight_grams": 510,
+        "default_nir_reflectance": 0.65,
+        "nir_status": "mil_dtl32439b_verified",
+        "mil_dtl_32439b_compliant": true
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "bfg-micro-trauma-now",
+      "name": "Blue Force Gear Micro Trauma Kit NOW!",
+      "brand": "Blue Force Gear",
+      "category": "pouch",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 135,
+      "msrp_cents": 8900,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 2,
+        "rows": 2
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        "MedicalIfak"
+      ]
+    },
+    {
+      "sku_id": "spiritus-lv119-back-panel",
+      "name": "Spiritus Systems LV-119 Zip-On Back Panel",
+      "brand": "Spiritus Systems",
+      "category": "back_panel",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 245,
+      "msrp_cents": 12900,
+      "mount_interface": "spiritus_lv119_zip",
+      "is_nir_wrap": false,
+      "capabilities": [
+        "HydrationSustainment"
+      ]
+    },
+    {
+      "sku_id": "beez-nir-wrap",
+      "name": "Beez Combat Systems Predator NIR Wrap",
+      "brand": "Beez Combat Systems",
+      "category": "accessory",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 45,
+      "msrp_cents": 3600,
+      "mount_interface": "velcro_loop_field",
+      "is_nir_wrap": true
+    },
+    {
+      "sku_id": "suas-pack-bay",
+      "name": "sUAS Tactical Internal Bay Pouch",
+      "brand": "Tracer Tactical",
+      "category": "pack",
+      "rig_zone": "pack",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 320,
+      "msrp_cents": 16500,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 4,
+        "rows": 4
+      },
+      "mount_zones": [
+        {
+          "zone_empty": "sock_internal_bay",
+          "interface": "internal_bay",
+          "pals_cols": 0,
+          "pals_rows": 0,
+          "internal_bay_mm": {
+            "length_mm": 220,
+            "width_mm": 120,
+            "height_mm": 85
+          }
+        }
+      ],
+      "suas_specs": {
+        "payload_class": "carry_case",
+        "external_dims_mm": {
+          "length_mm": 235,
+          "width_mm": 135,
+          "height_mm": 95
+        },
+        "internal_bay_mm": {
+          "length_mm": 220,
+          "width_mm": 120,
+          "height_mm": 85
+        },
+        "battery_wh": 0.0
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        "AdminAtakUtility"
+      ]
+    },
+    {
+      "sku_id": "suas-micro-quad",
+      "name": "NDAA Micro Recon Quad Airframe",
+      "brand": "Skydio / US sUAS",
+      "category": "payload",
+      "rig_zone": "pack",
+      "compliance_tier": "us_usmca",
+      "berry_compliant": false,
+      "made_in_country": "US",
+      "nir_status": "requires_wrap",
+      "default_nir_reflectance": 0.12,
+      "material_rigidity": "rigid",
+      "weight_grams": 640,
+      "msrp_cents": 195000,
+      "mount_interface": "internal_bay",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_wrap",
+          "interface": "velcro_loop_field",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "port_anchors": [
+        {
+          "port_id": "port_xt60_in",
+          "port_type": "xt60_battery",
+          "direction": "in",
+          "empty_name": "port_xt60_in"
+        },
+        {
+          "port_id": "port_sma_rf",
+          "port_type": "sma_rf_antenna",
+          "direction": "bidirectional",
+          "empty_name": "port_sma_rf"
+        }
+      ],
+      "suas_specs": {
+        "payload_class": "airframe",
+        "folded_dims_mm": {
+          "length_mm": 190,
+          "width_mm": 100,
+          "height_mm": 65
+        },
+        "external_dims_mm": {
+          "length_mm": 340,
+          "width_mm": 340,
+          "height_mm": 95
+        },
+        "battery_wh": 42.0,
+        "weight_grams": 640
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "suas-gcs-controller",
+      "name": "Tactical EUD Ground Control Station",
+      "brand": "US Avionics",
+      "category": "payload",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_usmca",
+      "berry_compliant": false,
+      "made_in_country": "US",
+      "nir_status": "non_nir",
+      "default_nir_reflectance": 0.08,
+      "material_rigidity": "rigid",
+      "weight_grams": 410,
+      "msrp_cents": 89000,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 2,
+        "rows": 2
+      },
+      "port_anchors": [
+        {
+          "port_id": "port_usbc_data",
+          "port_type": "usb_c_power_data",
+          "direction": "bidirectional",
+          "empty_name": "port_usbc_data"
+        },
+        {
+          "port_id": "port_sma_rf",
+          "port_type": "sma_rf_antenna",
+          "direction": "bidirectional",
+          "empty_name": "port_sma_rf"
+        }
+      ],
+      "suas_specs": {
+        "payload_class": "controller",
+        "folded_dims_mm": {
+          "length_mm": 165,
+          "width_mm": 90,
+          "height_mm": 35
+        },
+        "battery_wh": 22.5,
+        "weight_grams": 410
+      },
+      "is_nir_wrap": false,
+      "capabilities": [
+        "AdminAtakUtility"
+      ]
+    },
+    {
+      "sku_id": "suas-lipo-6s",
+      "name": "6S Tactical Flight LiPo Pack",
+      "brand": "US Power Cells",
+      "category": "payload",
+      "rig_zone": "pack",
+      "compliance_tier": "us_usmca",
+      "berry_compliant": false,
+      "made_in_country": "US",
+      "nir_status": "non_nir",
+      "default_nir_reflectance": 0.05,
+      "material_rigidity": "rigid",
+      "weight_grams": 380,
+      "msrp_cents": 14500,
+      "mount_interface": "pals1_inch",
+      "pals_footprint": {
+        "cols": 2,
+        "rows": 2
+      },
+      "port_anchors": [
+        {
+          "port_id": "port_xt60_out",
+          "port_type": "xt60_battery",
+          "direction": "out",
+          "empty_name": "port_xt60_out"
+        }
+      ],
+      "suas_specs": {
+        "payload_class": "battery",
+        "folded_dims_mm": {
+          "length_mm": 110,
+          "width_mm": 45,
+          "height_mm": 40
+        },
+        "battery_wh": 99.0,
+        "weight_grams": 380
+      },
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "crye-zip8-to-pals-adapter",
+      "name": "Crye Zip #8 to 1\" PALS Back Plate",
+      "brand": "Spec 05 Adapter",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 68,
+      "msrp_cents": 4500,
+      "mount_interface": "crye_zip8",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "pals1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "pals-to-swiftclip-adapter",
+      "name": "AXL 1\" PALS to SwiftClip QASM Kit",
+      "brand": "Spec 05 Adapter",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 42,
+      "msrp_cents": 3200,
+      "mount_interface": "pals1_inch",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "swift_clip1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "swiftclip-to-velcro-hook-adapter",
+      "name": "SwiftClip to Velcro Hook Placard Bridge",
+      "brand": "Spec 05 Adapter",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 35,
+      "msrp_cents": 2900,
+      "mount_interface": "swift_clip1_inch",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "velcro_hook_field",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "velcro-hook-to-loop-adapter",
+      "name": "Double-Sided Hook/Loop Field Converter",
+      "brand": "Spec 05 Adapter",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 28,
+      "msrp_cents": 1800,
+      "mount_interface": "velcro_hook_field",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "velcro_loop_field",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "velcro-hook-to-lv119-zip-adapter",
+      "name": "LV-119 Back Panel Zip-to-Hook Adapter",
+      "brand": "Spec 05 Adapter",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 54,
+      "msrp_cents": 4900,
+      "mount_interface": "velcro_hook_field",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "spiritus_lv119_zip",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "ucas-zip10-to-pals-adapter",
+      "name": "UCAS #10 Zip to 1\" PALS Panel",
+      "brand": "Spec 05 Adapter",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "mil_dtl32439b_verified",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 74,
+      "msrp_cents": 4800,
+      "mount_interface": "ucas_zip10",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "pals1_inch",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "is_nir_wrap": false
+    },
+    {
+      "sku_id": "pals-to-tubes-adapter",
+      "name": "FirstSpear Tubes 1\" PALS Retrofit Kit",
+      "brand": "Spec 05 Adapter",
+      "category": "adapter",
+      "rig_zone": "plate_carrier",
+      "compliance_tier": "us_berry",
+      "berry_compliant": true,
+      "made_in_country": "US",
+      "nir_status": "manufacturer_stated_nir",
+      "default_nir_reflectance": 0.65,
+      "material_rigidity": "soft_goods",
+      "weight_grams": 64,
+      "msrp_cents": 5500,
+      "mount_interface": "pals1_inch",
+      "mount_zones": [
+        {
+          "zone_empty": "zone_out",
+          "interface": "first_spear_tubes",
+          "pals_cols": 0,
+          "pals_rows": 0
+        }
+      ],
+      "is_nir_wrap": false
+    }
+  ],
+  "adapters": [
+    {
+      "sku_id": "crye-zip8-to-pals-adapter",
+      "name": "Crye Zip #8 to 1\" PALS Back Plate",
+      "from_interface": "crye_zip8",
+      "to_interface": "pals1_inch",
+      "bidirectional": true,
+      "weight_grams": 68,
+      "msrp_cents": 4500,
+      "compliance_tier": "us_berry",
+      "nir_status": "mil_dtl32439b_verified"
+    },
+    {
+      "sku_id": "pals-to-swiftclip-adapter",
+      "name": "AXL 1\" PALS to SwiftClip QASM Kit",
+      "from_interface": "pals1_inch",
+      "to_interface": "swift_clip1_inch",
+      "bidirectional": true,
+      "weight_grams": 42,
+      "msrp_cents": 3200,
+      "compliance_tier": "us_berry",
+      "nir_status": "mil_dtl32439b_verified"
+    },
+    {
+      "sku_id": "swiftclip-to-velcro-hook-adapter",
+      "name": "SwiftClip to Velcro Hook Placard Bridge",
+      "from_interface": "swift_clip1_inch",
+      "to_interface": "velcro_hook_field",
+      "bidirectional": true,
+      "weight_grams": 35,
+      "msrp_cents": 2900,
+      "compliance_tier": "us_berry",
+      "nir_status": "mil_dtl32439b_verified"
+    },
+    {
+      "sku_id": "velcro-hook-to-loop-adapter",
+      "name": "Double-Sided Hook/Loop Field Converter",
+      "from_interface": "velcro_hook_field",
+      "to_interface": "velcro_loop_field",
+      "bidirectional": true,
+      "weight_grams": 28,
+      "msrp_cents": 1800,
+      "compliance_tier": "us_berry",
+      "nir_status": "mil_dtl32439b_verified"
+    },
+    {
+      "sku_id": "velcro-hook-to-lv119-zip-adapter",
+      "name": "LV-119 Back Panel Zip-to-Hook Adapter",
+      "from_interface": "velcro_hook_field",
+      "to_interface": "spiritus_lv119_zip",
+      "bidirectional": true,
+      "weight_grams": 54,
+      "msrp_cents": 4900,
+      "compliance_tier": "us_berry",
+      "nir_status": "mil_dtl32439b_verified"
+    },
+    {
+      "sku_id": "ucas-zip10-to-pals-adapter",
+      "name": "UCAS #10 Zip to 1\" PALS Panel",
+      "from_interface": "ucas_zip10",
+      "to_interface": "pals1_inch",
+      "bidirectional": true,
+      "weight_grams": 74,
+      "msrp_cents": 4800,
+      "compliance_tier": "us_berry",
+      "nir_status": "mil_dtl32439b_verified"
+    },
+    {
+      "sku_id": "pals-to-tubes-adapter",
+      "name": "FirstSpear Tubes 1\" PALS Retrofit Kit",
+      "from_interface": "pals1_inch",
+      "to_interface": "first_spear_tubes",
+      "bidirectional": true,
+      "weight_grams": 64,
+      "msrp_cents": 5500,
+      "compliance_tier": "us_berry",
+      "nir_status": "manufacturer_stated_nir"
+    },
+    {
+      "sku_id": "axl-avp-ktar-3s",
+      "name": "AXL Advanced AVP KTAR 3-Strap Adapter",
+      "from_interface": "velcro_loop_field",
+      "to_interface": "swift_clip1_inch",
+      "bidirectional": true,
+      "weight_grams": 57,
+      "msrp_cents": 5700,
+      "compliance_tier": "us_berry",
+      "nir_status": "non_nir"
+    }
+  ],
+  "presets": [
+    {
+      "preset_id": "strict-berry-sop",
+      "name": "Strict Berry SOP",
+      "description": "100% US Berry Amendment compliant rig with zero field-expedient overrides and valid adapter chains.",
+      "build": {
+        "schema_version": 5,
+        "name": "Strict Berry SOP",
+        "colorway": "multicam",
+        "regulation_policy": "us_army_ar670_1",
+        "rules": [
+          {
+            "require_compliance_tier": [
+              "us_berry"
+            ]
+          },
+          {
+            "max_override_placements": 0
+          },
+          "require_valid_adapter_chains"
+        ],
+        "nodes": [
+          {
+            "instance_id": "carrier-1",
+            "sku_id": "crye-jpc-2-0",
+            "colorway": "multicam",
+            "rig_zone": "plate_carrier",
+            "field_expedient_override": false,
+            "vendor_pin": "auto_lowest",
+            "children": [
+              {
+                "instance_id": "placard-1",
+                "sku_id": "esstac-556-triple-kywi-placard",
+                "colorway": "multicam",
+                "rig_zone": "plate_carrier",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "sock_placard",
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest"
+              },
+              {
+                "instance_id": "ifak-1",
+                "sku_id": "bfg-micro-trauma-now",
+                "colorway": "multicam",
+                "rig_zone": "plate_carrier",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "zone_front",
+                "grid_anchor": [
+                  0,
+                  0
+                ],
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "preset_id": "night-nir-recce",
+      "name": "Night/NIR Recce",
+      "description": "White-Phosphor NIR-compliant recce kit allowing wrapped rigid components under strict weight cap.",
+      "build": {
+        "schema_version": 5,
+        "name": "Night/NIR Recce",
+        "colorway": "multicam",
+        "operational_role": "recce",
+        "rules": [
+          {
+            "require_nir_compliant": {
+              "allow_wrapped": true
+            }
+          },
+          {
+            "require_compliance_tier": [
+              "us_berry",
+              "nato_allied"
+            ]
+          },
+          {
+            "max_total_weight_grams": 3500
+          },
+          "require_valid_adapter_chains"
+        ],
+        "nodes": [
+          {
+            "instance_id": "carrier-1",
+            "sku_id": "spiritus-lv119-overt",
+            "colorway": "multicam",
+            "rig_zone": "plate_carrier",
+            "field_expedient_override": false,
+            "vendor_pin": "auto_lowest",
+            "children": [
+              {
+                "instance_id": "back-1",
+                "sku_id": "spiritus-lv119-back-panel",
+                "colorway": "multicam",
+                "rig_zone": "plate_carrier",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "port_zipper_rear",
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest"
+              },
+              {
+                "instance_id": "taco-1",
+                "sku_id": "hsgi-taco-556",
+                "colorway": "multicam",
+                "rig_zone": "plate_carrier",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "zone_front",
+                "grid_anchor": [
+                  0,
+                  0
+                ],
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest",
+                "children": [
+                  {
+                    "instance_id": "wrap-1",
+                    "sku_id": "beez-nir-wrap",
+                    "colorway": "multicam",
+                    "rig_zone": "plate_carrier",
+                    "parent_instance_id": "taco-1",
+                    "target_zone_empty": "zone_wrap",
+                    "field_expedient_override": false,
+                    "vendor_pin": "auto_lowest"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "preset_id": "suas-operator",
+      "name": "sUAS Operator",
+      "description": "NDAA-compliant sUAS airframe stowage, ground control station, LiPo power link, and RF validation.",
+      "build": {
+        "schema_version": 5,
+        "name": "sUAS Operator",
+        "colorway": "multicam",
+        "operational_role": "drone_operator",
+        "rules": [
+          {
+            "require_compliance_tier": [
+              "us_berry",
+              "us_usmca"
+            ]
+          },
+          {
+            "max_total_weight_grams": 5000
+          },
+          "require_valid_adapter_chains"
+        ],
+        "nodes": [
+          {
+            "instance_id": "carrier-1",
+            "sku_id": "crye-avs-plate-carrier",
+            "colorway": "multicam",
+            "rig_zone": "plate_carrier",
+            "field_expedient_override": false,
+            "vendor_pin": "auto_lowest",
+            "children": [
+              {
+                "instance_id": "bay-1",
+                "sku_id": "suas-pack-bay",
+                "colorway": "multicam",
+                "rig_zone": "pack",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "zone_front",
+                "grid_anchor": [
+                  0,
+                  0
+                ],
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest",
+                "children": [
+                  {
+                    "instance_id": "quad-1",
+                    "sku_id": "suas-micro-quad",
+                    "rig_zone": "pack",
+                    "parent_instance_id": "bay-1",
+                    "target_zone_empty": "sock_internal_bay",
+                    "field_expedient_override": false,
+                    "vendor_pin": "auto_lowest"
+                  }
+                ]
+              },
+              {
+                "instance_id": "gcs-1",
+                "sku_id": "suas-gcs-controller",
+                "rig_zone": "plate_carrier",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "zone_front",
+                "grid_anchor": [
+                  4,
+                  0
+                ],
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest"
+              },
+              {
+                "instance_id": "bat-1",
+                "sku_id": "suas-lipo-6s",
+                "rig_zone": "pack",
+                "parent_instance_id": "carrier-1",
+                "target_zone_empty": "zone_front",
+                "grid_anchor": [
+                  4,
+                  2
+                ],
+                "field_expedient_override": false,
+                "vendor_pin": "auto_lowest"
+              }
+            ]
+          }
+        ],
+        "port_links": [
+          {
+            "from_instance": "bat-1",
+            "from_port": "port_xt60_out",
+            "to_instance": "quad-1",
+            "to_port": "port_xt60_in"
+          },
+          {
+            "from_instance": "gcs-1",
+            "from_port": "port_sma_rf",
+            "to_instance": "quad-1",
+            "to_port": "port_sma_rf"
+          }
+        ]
+      }
+    }
+  ]
+}

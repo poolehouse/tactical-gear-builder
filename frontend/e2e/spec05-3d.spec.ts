@@ -10,19 +10,12 @@
  * - 0 uncaught page errors
  * - 0 failed `/models/*.glb` or `/basis/*` network requests
  */
-import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-let chromium: typeof import("playwright").chromium;
-try {
-  ({ chromium } = await import("playwright"));
-} catch {
-  const require = createRequire("/home/swimmer/.hermes/hermes-agent/");
-  ({ chromium } = require("playwright"));
-}
+const { chromium } = await import("playwright");
 
 interface QuoteSourceFixture {
   listing_id: number;
@@ -297,7 +290,13 @@ try {
   const browser = await chromium.launch({
     ...(executablePath ? { executablePath } : {}),
     headless: true,
-    args: ["--no-sandbox"],
+    args: [
+      "--no-sandbox",
+      "--use-gl=angle",
+      "--use-angle=swiftshader-webgl",
+      "--enable-unsafe-swiftshader",
+      "--ignore-gpu-blocklist",
+    ],
   });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },

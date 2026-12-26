@@ -1,4 +1,4 @@
-//! Spec 05 glTF/.glb asset validation (`docs/specs/SPEC_05.md` Section 3).
+//! Spec 06 (formerly Spec 05B) glTF/.glb asset validation (`docs/specs/SPEC_06_3D_CONFIGURATOR.md`).
 //!
 //! Fail-closed structural validation of render-ready `.glb` assets. Only
 //! GLB/glTF JSON node and material metadata are parsed: the `gltf` crate is

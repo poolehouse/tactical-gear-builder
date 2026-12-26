@@ -1,8 +1,8 @@
 # AGENTS.md
 
 ## Project identity
-- Rust/WASM tactical gear builder (Spec 04 baseline) evolving into Spec 05: 3D OPERATOR V10-style configurator with strict PALS/zipper/adapter graph, unified sUAS schema, diagnostic White-Phosphor NIR audit, and multi-source vetted pricing.
-- Read first: `README.md`, `CODING_STANDARDS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/specs/SPEC_05.md` (operator-provided spec source of truth).
+- Rust/WASM tactical gear builder (Spec 04 baseline + Spec 05 SQLite loadouts) evolved into Spec 06 (code suffix `v5`): 3D OPERATOR V10-style configurator with strict PALS/zipper/adapter graph, unified sUAS schema, diagnostic White-Phosphor NIR audit, and multi-source vetted pricing.
+- Read first: `README.md`, `CODING_STANDARDS.md`, `GLOSSARY.md`, `docs/adr/`, `docs/specs/SPEC_05.md` (index disambiguating `docs/specs/SPEC_05_SQLITE_LOADOUTS.md` and `docs/specs/SPEC_06_3D_CONFIGURATOR.md`).
 
 ## Hard global invariants (non-negotiable)
 1. Zero Chinese-origin (`CN`/`CHN`) items or unvetted open marketplaces (Amazon/eBay) in SSOT/catalog ingestion. Reject at ingest boundary; never silently coerce.

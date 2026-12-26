@@ -286,7 +286,7 @@ export function Viewport3D({
           return;
         }
         resizeRenderer();
-        // Configure KTX2Loader.setTranscoderPath('/basis/').detectSupport(renderer)
+        // Configure KTX2Loader.setTranscoderPath(<BASE_URL>basis/).detectSupport(renderer)
         // strictly AFTER await renderer.init() resolves.
         initGlbLoadersWithRenderer(renderer);
         rigScene.markLoadersReady();

@@ -296,3 +296,27 @@ fn full_catalog_with_all_18_real_glbs_passes_validation() {
     }
 }
 
+#[test]
+fn v5_catalog_seed_json_matches_canonical_csvs() {
+    use data_ingest::v5_seed_gen::{compile_v5_catalog_seed_json, DEFAULT_V5_SEED_REL_PATH};
+
+    let validated = validate_catalog_metadata_only_dir(&real_data_dir())
+        .expect("canonical CSVs must validate cleanly");
+    let expected = compile_v5_catalog_seed_json(&validated)
+        .expect("compiling canonical CSVs to CatalogV5 seed JSON must succeed");
+    let seed_path = repo_root().join(DEFAULT_V5_SEED_REL_PATH);
+    let actual = fs::read_to_string(&seed_path).unwrap_or_else(|err| {
+        panic!(
+            "missing {} ({err}); run `cargo run -p data-ingest -- --export-v5-seed`",
+            seed_path.display()
+        )
+    });
+
+    assert_eq!(
+        actual, expected,
+        "{} is stale relative to crates/data-ingest/data/*.csv; regenerate with `cargo run -p data-ingest -- --export-v5-seed`",
+        seed_path.display()
+    );
+}
+
+

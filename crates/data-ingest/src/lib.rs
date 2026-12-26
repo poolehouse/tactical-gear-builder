@@ -21,6 +21,7 @@ pub mod sample_csvs;
 pub mod sql_gen;
 pub mod v5_loader;
 pub mod v5_models;
+pub mod v5_seed_gen;
 
 use serde::Deserialize;
 use std::path::PathBuf;
